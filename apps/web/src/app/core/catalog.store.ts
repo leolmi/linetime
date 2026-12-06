@@ -30,6 +30,8 @@ export abstract class CatalogStore {
   abstract load(): Promise<Catalog>;
   abstract save<C extends Collection>(collection: C, item: ItemOf<C>): Promise<{ catalog: Catalog; saved: ItemOf<C> }>;
   abstract remove(collection: Collection, id: string): Promise<Catalog>;
+  /** Applica una trasformazione all'intero catalogo (dati di prova, categorie delle parti). */
+  abstract update(op: (catalog: Catalog) => Catalog): Promise<Catalog>;
 }
 
 const FILE = 'catalog.json';
@@ -59,6 +61,10 @@ export class LocalCatalogStore extends CatalogStore {
 
   async remove(collection: Collection, id: string) {
     return (await this.apply((c) => ({ catalog: removes[collection](c, id) }))).catalog;
+  }
+
+  async update(op: (catalog: Catalog) => Catalog) {
+    return (await this.apply((c) => ({ catalog: op(c) }))).catalog;
   }
 
   /** Applica l'operazione all'ultimo catalogo salvato e scrive il file; in coda alle precedenti. */
@@ -92,7 +98,7 @@ export class ApiCatalogStore extends CatalogStore {
         firstValueFrom(this.http.get<Accessory[]>(`${API_BASE}/accessories`)),
         firstValueFrom(this.http.get<FinishedProduct[]>(`${API_BASE}/finished-products`)),
       ]);
-      return { products, accessories, finished };
+      return { products, accessories, partCategories: [], finished };
     } catch (err) {
       throw this.error(err);
     }
@@ -118,6 +124,10 @@ export class ApiCatalogStore extends CatalogStore {
     } catch (err) {
       throw this.error(err);
     }
+  }
+
+  update(): Promise<Catalog> {
+    return Promise.reject(new StorageError('not supported'));
   }
 
   private error(err: unknown): Error {

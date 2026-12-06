@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { TimeBreakdown } from '@linetime/shared';
+import { DataService } from '../core/data.service';
 import { TPipe } from '../core/i18n';
 import { DurPipe } from '../ui/ui';
 
-/** Dettaglio tempi di un prodotto finito: base, accessori, totale. */
+/** Dettaglio tempi di un prodotto assemblato: base, parti, totale. */
 @Component({
   selector: 'lt-times-table',
   imports: [TPipe, DurPipe],
@@ -26,7 +27,7 @@ import { DurPipe } from '../ui/ui';
         </tr>
         @for (i of times().items; track $index) {
           <tr>
-            <td>{{ i.name }}</td>
+            <td>{{ data.partLabel(i.accessoryId) }}</td>
             <td class="num mono">{{ i.quantity }}</td>
             <td class="num mono">{{ i.unit | dur }}</td>
             <td class="num mono">{{ i.duration | dur }}</td>
@@ -44,5 +45,6 @@ import { DurPipe } from '../ui/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimesTable {
+  protected readonly data = inject(DataService);
   readonly times = input.required<TimeBreakdown>();
 }

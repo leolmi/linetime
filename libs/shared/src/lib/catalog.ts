@@ -1,11 +1,13 @@
-import { Accessory, BaseProduct, CategoryNode, FinishedProduct } from './model';
+import { Accessory, BaseProduct, CategoryNode, FinishedProduct, PartCategory } from './model';
 import { isLeaf } from './times';
-import { allNodes, validateAccessory, validateFinishedProduct, validateProduct } from './validation';
+import { allNodes, MAX_DEPTH, validateAccessory, validateFinishedProduct, validateProduct } from './validation';
 
 /** Tutti i dati dell'utente: è il contenuto del file locale. */
 export interface Catalog {
   products: BaseProduct[];
   accessories: Accessory[];
+  /** Albero delle categorie delle parti. */
+  partCategories: PartCategory[];
   finished: FinishedProduct[];
 }
 
@@ -21,7 +23,7 @@ export class CatalogError extends Error {
   }
 }
 
-export const emptyCatalog = (): Catalog => ({ products: [], accessories: [], finished: [] });
+export const emptyCatalog = (): Catalog => ({ products: [], accessories: [], partCategories: [], finished: [] });
 
 const newId = () => globalThis.crypto.randomUUID();
 const byName = <T extends { name: string }>(list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
@@ -61,6 +63,7 @@ export function cleanAccessory(body: Partial<Accessory>, id: string): Accessory 
     id,
     name: text(body?.name),
     ...(body?.description ? { description: String(body.description) } : {}),
+    ...(typeof body?.categoryId === 'string' && body.categoryId ? { categoryId: body.categoryId } : {}),
     duration: Number(body?.duration),
     targets: Array.isArray(body?.targets) ? [...new Set(body.targets)] : [],
   };
@@ -126,6 +129,7 @@ export function saveAccessory(catalog: Catalog, body: Accessory): { catalog: Cat
   if (body.id) existing(catalog.accessories, body.id);
   const acc = cleanAccessory(body, body.id || newId());
   check(validateAccessory(acc));
+  if (acc.categoryId && !categoryIds(catalog.partCategories).has(acc.categoryId)) check(['categoryId']);
   return { catalog: { ...catalog, accessories: upsert(catalog.accessories, acc) }, saved: acc };
 }
 
@@ -133,6 +137,58 @@ export function deleteAccessory(catalog: Catalog, id: string): Catalog {
   existing(catalog.accessories, id);
   inUse(catalog.finished.filter((f) => f.accessories.some((a) => a.accessoryId === id)));
   return { ...catalog, accessories: catalog.accessories.filter((a) => a.id !== id) };
+}
+
+/** Id di tutte le categorie delle parti. */
+export function categoryIds(categories: PartCategory[]): Set<string> {
+  const ids = new Set<string>();
+  const visit = (list: PartCategory[]) => list.forEach((c) => (ids.add(c.id), visit(c.children ?? [])));
+  visit(categories);
+  return ids;
+}
+
+function cleanCategories(list: unknown): PartCategory[] {
+  if (!Array.isArray(list)) return [];
+  return list.map((c) => {
+    const children = cleanCategories(c?.children);
+    return { id: c?.id, name: typeof c?.name === 'string' ? c.name.trim() : c?.name, ...(children.length ? { children } : {}) };
+  });
+}
+
+export function validateCategories(categories: PartCategory[]): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  const visit = (list: PartCategory[], depth: number) =>
+    list.forEach((c) => {
+      if (typeof c.id !== 'string' || !c.id || ids.has(c.id)) errors.push(`category.id:${c.id}`);
+      ids.add(c.id);
+      if (typeof c.name !== 'string' || !c.name.trim()) errors.push(`category.name:${c.id}`);
+      if (depth > MAX_DEPTH) errors.push(`category.depth:${c.id}`);
+      visit(c.children ?? [], depth + 1);
+    });
+  visit(categories, 1);
+  return errors;
+}
+
+/**
+ * Sostituisce l'albero delle categorie delle parti. Le parti di una categoria eliminata
+ * passano alla categoria antenata più vicina che resta (o alla radice).
+ */
+export function savePartCategories(catalog: Catalog, body: PartCategory[]): Catalog {
+  const categories = cleanCategories(body);
+  check(validateCategories(categories));
+  const kept = categoryIds(categories);
+  const parent = new Map<string, string | undefined>();
+  const visit = (list: PartCategory[], up?: string) => list.forEach((c) => (parent.set(c.id, up), visit(c.children ?? [], c.id)));
+  visit(catalog.partCategories);
+  const survivor = (id: string | undefined): string | undefined => (!id || kept.has(id) ? id : survivor(parent.get(id)));
+  const accessories = catalog.accessories.map((a) => {
+    if (!a.categoryId || kept.has(a.categoryId)) return a;
+    const { categoryId, ...rest } = a;
+    const to = survivor(categoryId);
+    return to ? { ...rest, categoryId: to } : rest;
+  });
+  return { ...catalog, partCategories: categories, accessories };
 }
 
 export function saveFinished(catalog: Catalog, body: FinishedProduct): { catalog: Catalog; saved: FinishedProduct } {
@@ -152,5 +208,10 @@ export function deleteFinished(catalog: Catalog, id: string): Catalog {
 export function parseCatalog(json: string): Catalog {
   const data = JSON.parse(json) as Partial<Catalog> | null;
   const list = <T>(v: T[] | undefined) => (Array.isArray(v) ? v : []);
-  return { products: list(data?.products), accessories: list(data?.accessories), finished: list(data?.finished) };
+  return {
+    products: list(data?.products),
+    accessories: list(data?.accessories),
+    partCategories: list(data?.partCategories),
+    finished: list(data?.finished),
+  };
 }

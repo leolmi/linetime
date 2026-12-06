@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BaseProduct, leaves } from '@linetime/shared';
 import { DataService } from '../core/data.service';
@@ -14,13 +14,13 @@ const clone = <T>(v: T): T => structuredClone(v);
   selector: 'lt-products',
   imports: [FormsModule, TPipe, Icon, NodeEditor, ProductIconView],
   template: `
-    <div class="split">
-      <section class="card">
-        <div class="row gap">
-          <h1 class="grow">{{ 'products.title' | t }}</h1>
+    <div class="cols prod">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="grow">{{ 'products.title' | t }}</h2>
           <button class="lt-btn primary" (click)="create()"><lt-icon name="add" />{{ 'common.new' | t }}</button>
         </div>
-        <ul class="lt-list">
+        <ul class="lt-list panel-body">
           @for (p of data.products(); track p.id) {
             <li>
               <button [class.sel]="draft()?.id === p.id" (click)="select(p)">
@@ -34,9 +34,10 @@ const clone = <T>(v: T): T => structuredClone(v);
         </ul>
       </section>
 
-      <section class="card">
+      <section class="panel">
         @if (draft(); as d) {
-          <form class="stack" (ngSubmit)="save()">
+          <form class="edit" (ngSubmit)="save()">
+           <div class="panel-body stack pad">
             <div class="lt-field">
               <span class="lt-label">{{ 'products.icon' | t }}</span>
               <div class="icons" role="radiogroup" [attr.aria-label]="'products.icon' | t">
@@ -70,7 +71,8 @@ const clone = <T>(v: T): T => structuredClone(v);
               </div>
               <lt-node-editor [nodes]="d.children" [levels]="d.levels" />
             </div>
-            <div class="row gap end">
+           </div>
+            <div class="panel-foot">
               @if (d.id) {
                 <button class="lt-btn danger" type="button" (click)="remove(d)"><lt-icon name="delete" />{{ 'common.delete' | t }}</button>
               }
@@ -80,6 +82,7 @@ const clone = <T>(v: T): T => structuredClone(v);
             </div>
           </form>
         } @else {
+         <div class="panel-body pad">
           <h2>{{ 'products.startFrom' | t }}</h2>
           <div class="gallery">
             @for (ic of icons; track ic.id) {
@@ -89,11 +92,17 @@ const clone = <T>(v: T): T => structuredClone(v);
               </button>
             }
           </div>
+         </div>
         }
       </section>
     </div>
   `,
   styles: `
+    .prod { grid-template-columns: minmax(220px, 300px) 1fr; }
+    .panel-head h2 { margin: 0; }
+    .edit { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+    .pad { padding: 1rem; }
+    @media (max-width: 760px) { .prod { grid-template-columns: 1fr; } }
     .icons { display: flex; flex-wrap: wrap; gap: .25rem; }
     .ic { padding: .3rem; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--text-muted); cursor: pointer; }
     .ic:hover { background: var(--surface-2); color: var(--text); }
@@ -107,6 +116,7 @@ const clone = <T>(v: T): T => structuredClone(v);
     .tile span { color: var(--text); }
     .tile:hover { border-color: var(--primary); background: var(--primary-soft); }
   `,
+  host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductsPage {
@@ -119,6 +129,23 @@ export class ProductsPage {
   protected readonly draft = signal<BaseProduct | null>(null);
   protected readonly busy = signal(false);
   private original = '';
+  /** Query param `id`: prodotto da aprire (es. arrivando dall'assemblaggio). */
+  readonly id = input<string>();
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => {
+        const p = id ? this.data.products().find((x) => x.id === id) : undefined;
+        if (p) this.select(p);
+      });
+    });
+  }
+
+  /** Conferma prima di uscire con modifiche non salvate (guardia di rotta). */
+  async canLeave(): Promise<boolean> {
+    return !this.dirty() || this.confirm.ask(this.i18n.t('common.unsaved'), 'common.discard');
+  }
 
   protected leafCount = (p: BaseProduct) => leaves(p).length;
 

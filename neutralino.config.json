@@ -19,6 +19,7 @@
   "modes": {
     "window": {
       "title": "linetime",
+      "icon": "/dist/apps/web/browser/icon.png",
       "width": 1200,
       "height": 800,
       "minWidth": 700,

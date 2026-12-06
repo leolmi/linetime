@@ -1,6 +1,19 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Accessory, BaseProduct, Catalog, CatalogError, computeTimes, FinishedProduct, TimeBreakdown } from '@linetime/shared';
-import { CatalogStore, Collection } from './catalog.store';
+import {
+  Accessory,
+  BaseProduct,
+  Catalog,
+  CatalogError,
+  categoryPath,
+  computeTimes,
+  demoCatalog,
+  FinishedProduct,
+  PartCategory,
+  savePartCategories,
+  searchFinished,
+  TimeBreakdown,
+} from '@linetime/shared';
+import { CatalogStore } from './catalog.store';
 import { I18n } from './i18n';
 
 /** Stato condiviso (dati piccoli: si carica tutto e si tiene in memoria). */
@@ -10,12 +23,21 @@ export class DataService {
   private readonly i18n = inject(I18n);
 
   readonly products = signal<BaseProduct[]>([]);
+  /** Le parti (nel modello "accessori"). */
   readonly accessories = signal<Accessory[]>([]);
+  readonly partCategories = signal<PartCategory[]>([]);
   readonly finished = signal<FinishedProduct[]>([]);
   readonly loaded = signal(false);
   readonly message = signal<{ text: string; error: boolean } | null>(null);
 
   readonly productById = computed(() => new Map(this.products().map((p) => [p.id, p])));
+  readonly partById = computed(() => new Map(this.accessories().map((a) => [a.id, a])));
+  private readonly catalog = computed<Catalog>(() => ({
+    products: this.products(),
+    accessories: this.accessories(),
+    partCategories: this.partCategories(),
+    finished: this.finished(),
+  }));
 
   async load() {
     this.apply(await this.store.load());
@@ -33,12 +55,41 @@ export class DataService {
     }
   }
 
+  /** Prodotti finiti che soddisfano la ricerca a parole. */
+  search(query: string): FinishedProduct[] {
+    return searchFinished(this.catalog(), query);
+  }
+
+  /** Categorie (dalla radice) della parte. */
+  partPath(part: Accessory | undefined): PartCategory[] {
+    return categoryPath(this.partCategories(), part?.categoryId);
+  }
+
+  /** Nome della parte preceduto dalla sua categoria più vicina: "Spallacci › B Imbottiti bordati". */
+  partLabel(id: string): string {
+    const part = this.partById().get(id);
+    if (!part) return '?';
+    const path = this.partPath(part);
+    const cat = path[path.length - 1];
+    return cat ? `${cat.name} › ${part.name}` : part.name;
+  }
+
   saveProduct = (p: BaseProduct) => this.save('products', p);
   deleteProduct = (p: BaseProduct) => this.remove('products', p);
   saveAccessory = (a: Accessory) => this.save('accessories', a);
   deleteAccessory = (a: Accessory) => this.remove('accessories', a);
   saveFinished = (f: FinishedProduct) => this.save('finished', f);
   deleteFinished = (f: FinishedProduct) => this.remove('finished', f);
+
+  /** Salva l'albero delle categorie delle parti. */
+  async saveCategories(categories: PartCategory[]): Promise<boolean> {
+    return this.update((c) => savePartCategories(c, categories));
+  }
+
+  /** Sostituisce tutti i dati con il catalogo di prova. */
+  async loadDemo() {
+    if (await this.update(() => demoCatalog())) this.notify(this.i18n.t('common.saved'));
+  }
 
   notify(text: string, error = false) {
     this.message.set({ text, error });
@@ -53,10 +104,24 @@ export class DataService {
   private apply(c: Catalog) {
     this.products.set(c.products);
     this.accessories.set(c.accessories);
+    this.partCategories.set(c.partCategories ?? []);
     this.finished.set(c.finished);
   }
 
-  private async save<T extends BaseProduct | Accessory | FinishedProduct>(collection: Collection, item: T): Promise<T | null> {
+  private async update(op: (c: Catalog) => Catalog): Promise<boolean> {
+    try {
+      this.apply(await this.store.update(op));
+      return true;
+    } catch (err) {
+      this.notifyError(err);
+      return false;
+    }
+  }
+
+  private async save<T extends BaseProduct | Accessory | FinishedProduct>(
+    collection: 'products' | 'accessories' | 'finished',
+    item: T,
+  ): Promise<T | null> {
     try {
       const { catalog, saved } = await this.store.save(collection, item as never);
       this.apply(catalog);
@@ -68,7 +133,7 @@ export class DataService {
     }
   }
 
-  private async remove(collection: Collection, item: { id: string }): Promise<boolean> {
+  private async remove(collection: 'products' | 'accessories' | 'finished', item: { id: string }): Promise<boolean> {
     try {
       this.apply(await this.store.remove(collection, item.id));
       return true;
@@ -86,7 +151,7 @@ export class DataService {
     } else if ((err as Error)?.message === 'network') text = this.i18n.t('err.network');
     else {
       console.error(err);
-      if ((err as Error)?.message) text = this.i18n.t('err.detail',(err as Error).message);
+      if ((err as Error)?.message) text = this.i18n.t('err.detail', (err as Error).message);
     }
     this.notify(text, true);
   }

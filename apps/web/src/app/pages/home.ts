@@ -1,0 +1,67 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FinishedProduct } from '@linetime/shared';
+import { DataService } from '../core/data.service';
+import { TPipe } from '../core/i18n';
+import { ViewState } from '../core/view-state';
+import { FinishedList } from '../ui/finished-list';
+import { Icon } from '../ui/ui';
+import { ProductCard } from './product-card';
+
+const MAX_CARDS = 6;
+
+/** Vista principale: elenco con ricerca a sinistra, schede dei prodotti aperti a destra. */
+@Component({
+  selector: 'lt-home',
+  imports: [RouterLink, TPipe, Icon, FinishedList, ProductCard],
+  template: `
+    <div class="cols home">
+      <lt-finished-list [(query)]="state.homeQuery" [isSelected]="isOpen" (picked)="open($event)">
+        <a class="lt-btn icon" routerLink="/assembly" [title]="'fp.new' | t"><lt-icon name="add" /></a>
+      </lt-finished-list>
+      <section class="cards">
+        @if (cards().length > 1) {
+          <div class="row end">
+            <button class="lt-btn" (click)="state.cards.set([])"><lt-icon name="close_small" />{{ 'home.closeAll' | t }}</button>
+          </div>
+        }
+        @for (fp of cards(); track fp.id) {
+          <lt-product-card [fp]="fp" (closed)="close(fp.id)" />
+        } @empty {
+          <div class="hint muted">
+            <lt-icon name="touch_app" [size]="40" />
+            <p>{{ (data.finished().length ? 'home.pick' : 'fp.empty') | t }}</p>
+          </div>
+        }
+      </section>
+    </div>
+  `,
+  styles: `
+    .home { grid-template-columns: minmax(240px, 320px) 1fr; }
+    .cards { overflow: auto; display: flex; flex-direction: column; gap: .75rem; padding: 0 .25rem .5rem 0; }
+    .hint { margin: auto; text-align: center; }
+    @media (max-width: 760px) { .home { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } }
+  `,
+  host: { style: 'display: block; height: 100%' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class HomePage {
+  protected readonly data = inject(DataService);
+  protected readonly state = inject(ViewState);
+
+  protected readonly cards = computed(() => {
+    const byId = new Map(this.data.finished().map((f) => [f.id, f]));
+    return this.state.cards().flatMap((id) => byId.get(id) ?? []);
+  });
+
+  protected readonly isOpen = (id: string) => this.state.cards().includes(id);
+
+  /** Apre la scheda in cima (se era già aperta la riporta in cima). */
+  protected open(fp: FinishedProduct) {
+    this.state.cards.update((ids) => [fp.id, ...ids.filter((id) => id !== fp.id)].slice(0, MAX_CARDS));
+  }
+
+  protected close(id: string) {
+    this.state.cards.update((ids) => ids.filter((x) => x !== id));
+  }
+}

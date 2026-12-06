@@ -8,6 +8,7 @@ import {
   parseCatalog,
   saveAccessory,
   saveFinished,
+  savePartCategories,
   saveProduct,
 } from './catalog';
 import { BaseProduct } from './model';
@@ -72,7 +73,7 @@ describe('catalog', () => {
     expect(deleteProduct(after, productId).accessories[0].targets).toEqual([]);
   });
 
-  it('non elimina ciò che è usato', () => {
+  it('non elimina ciÃ² che Ã¨ usato', () => {
     const { catalog, productId, accId } = seed();
     expect(code(() => deleteProduct(catalog, productId))).toEqual(['in-use', 'Sedia S']);
     expect(code(() => deleteAccessory(catalog, accId))).toEqual(['in-use', 'Sedia S']);
@@ -81,5 +82,21 @@ describe('catalog', () => {
   it('legge file parziali', () => {
     expect(parseCatalog('{"products":[]}')).toEqual(emptyCatalog());
     expect(parseCatalog('null')).toEqual(emptyCatalog());
+  });
+});
+
+describe('savePartCategories', () => {
+  it('moves the parts of a removed category to the nearest kept ancestor', () => {
+    let c = savePartCategories(emptyCatalog(), [{ id: 'a', name: 'A', children: [{ id: 'b', name: 'B' }] }]);
+    c = saveAccessory(c, { id: '', name: 'P', duration: 60, targets: [], categoryId: 'b' }).catalog;
+    c = savePartCategories(c, [{ id: 'a', name: 'A' }]);
+    expect(c.accessories[0].categoryId).toBe('a');
+    c = savePartCategories(c, []);
+    expect(c.accessories[0].categoryId).toBeUndefined();
+  });
+
+  it('rejects unknown categories and empty names', () => {
+    expect(() => saveAccessory(emptyCatalog(), { id: '', name: 'P', duration: 0, targets: [], categoryId: 'x' })).toThrow(CatalogError);
+    expect(() => savePartCategories(emptyCatalog(), [{ id: 'a', name: ' ' }])).toThrow(CatalogError);
   });
 });

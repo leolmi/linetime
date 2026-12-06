@@ -24,11 +24,20 @@ export interface BaseProduct {
   children: CategoryNode[];
 }
 
-/** Accessorio (AC) con una sola durata. */
+/** Categoria delle parti (albero, 1-5 livelli): le parti stanno in una categoria qualsiasi. */
+export interface PartCategory {
+  id: string;
+  name: string;
+  children?: PartCategory[];
+}
+
+/** Parte (nel codice "accessorio", AC) con una sola durata. */
 export interface Accessory {
   id: string;
   name: string;
   description?: string;
+  /** Categoria della parte; assente = senza categoria (radice). */
+  categoryId?: string;
   duration: Seconds;
   /**
    * Id di prodotti base o nodi a cui l'accessorio si applica

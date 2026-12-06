@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
@@ -6,44 +6,48 @@ import { openFolder } from '../core/desktop/neutralino';
 import { BACKEND } from '../core/env';
 import { dataFolder } from '../core/platform';
 import { UpdateService } from '../core/update.service';
-import { Lang, TPipe } from '../core/i18n';
+import { I18n, Lang, TKey, TPipe } from '../core/i18n';
 import { PrefsService, Theme } from '../core/prefs.service';
-import { Icon } from '../ui/ui';
+import { ConfirmService, Icon } from '../ui/ui';
 import { UpdateDialog } from './update-dialog';
 
+const THEMES: { id: Theme; icon: string; label: TKey }[] = [
+  { id: 'light', icon: 'light_mode', label: 'prefs.theme.light' },
+  { id: 'dark', icon: 'dark_mode', label: 'prefs.theme.dark' },
+  { id: 'auto', icon: 'contrast', label: 'prefs.theme.auto' },
+];
+
+/** Contenitore: barra laterale a icone (pagine in alto, tema e impostazioni in basso) e vista principale. */
 @Component({
   selector: 'lt-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, TPipe, Icon, UpdateDialog],
   template: `
-    <header class="bar">
-      <a class="brand" routerLink="/repertoire"><lt-icon name="timer" [size]="24" />{{ 'app.title' | t }}</a>
+    <aside class="side">
+      <a class="brand" routerLink="/home" [title]="'app.title' | t"><lt-icon name="timer" [size]="26" /></a>
       <nav class="nav">
         @for (item of nav; track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="active">
-            <lt-icon [name]="item.icon" /><span>{{ item.label | t }}</span>
+          <a [routerLink]="item.path" routerLinkActive="active" [title]="item.label | t" [attr.aria-label]="item.label | t">
+            <lt-icon [name]="item.icon" [size]="24" />
           </a>
         }
       </nav>
+      <span class="grow"></span>
+      <button class="side-btn" (click)="nextTheme()" [title]="('prefs.theme' | t) + ': ' + (theme().label | t)"
+              [attr.aria-label]="'prefs.theme' | t">
+        <lt-icon [name]="theme().icon" [size]="22" />
+      </button>
       <div class="menu-wrap">
-        <button class="lt-btn icon" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-label="menu">
+        <button class="side-btn" [class.active]="menu()" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()"
+                [title]="'prefs.settings' | t" [attr.aria-label]="'prefs.settings' | t">
           <lt-icon name="settings" [size]="22" />
         </button>
         @if (menu()) {
           <button class="backdrop" aria-label="close" (click)="menu.set(false)"></button>
           <div class="menu card stack">
+            <h3>{{ 'prefs.settings' | t }}</h3>
             @if (withLogin) {
               <div class="muted small">{{ auth.session()?.email }}</div>
             }
-            <div>
-              <div class="lt-label">{{ 'prefs.theme' | t }}</div>
-              <div class="seg">
-                @for (th of themes; track th.id) {
-                  <button [class.on]="prefs.theme() === th.id" (click)="prefs.theme.set(th.id)" [title]="th.label | t">
-                    <lt-icon [name]="th.icon" />
-                  </button>
-                }
-              </div>
-            </div>
             <div>
               <div class="lt-label">{{ 'prefs.lang' | t }}</div>
               <div class="seg">
@@ -68,6 +72,9 @@ import { UpdateDialog } from './update-dialog';
             @if (dataDir) {
               <button class="lt-btn" (click)="openData()"><lt-icon name="folder_open" />{{ 'prefs.dataFolder' | t }}</button>
             }
+            @if (!withLogin) {
+              <button class="lt-btn" (click)="loadDemo()"><lt-icon name="science" />{{ 'prefs.demo' | t }}</button>
+            }
             @if (withLogin) {
               <button class="lt-btn" (click)="auth.logout()"><lt-icon name="logout" />{{ 'nav.logout' | t }}</button>
             }
@@ -77,7 +84,7 @@ import { UpdateDialog } from './update-dialog';
           </div>
         }
       </div>
-    </header>
+    </aside>
     <main>
       @if (data.loaded()) {
         <router-outlet />
@@ -88,28 +95,29 @@ import { UpdateDialog } from './update-dialog';
     <lt-update-dialog />
   `,
   styles: `
-    :host { display: flex; flex-direction: column; min-height: 100vh; }
-    .bar {
-      position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1rem;
-      padding: .5rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border);
+    :host { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: 100%; height: 100vh; overflow: hidden; }
+    lt-update-dialog { position: absolute; }
+    .side {
+      display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .6rem 0;
+      background: var(--surface); border-right: 1px solid var(--border); z-index: 5;
     }
-    .brand { display: flex; align-items: center; gap: .4rem; font-weight: 700; font-size: 1.1rem; color: var(--primary); text-decoration: none; }
-    .nav { display: flex; gap: .25rem; flex: 1; overflow-x: auto; }
-    .nav a {
-      display: flex; align-items: center; gap: .35rem; padding: .4rem .7rem; border-radius: var(--radius);
-      color: var(--text-muted); text-decoration: none; white-space: nowrap;
+    .brand { color: var(--primary); padding: .25rem; margin-bottom: .5rem; }
+    .nav { display: flex; flex-direction: column; gap: .35rem; }
+    .nav a, .side-btn {
+      display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius);
+      color: var(--text-muted); background: none; border: 0; cursor: pointer; text-decoration: none;
     }
-    .nav a:hover { background: var(--surface-2); color: var(--text); }
-    .nav a.active { background: var(--primary-soft); color: var(--primary-strong); }
-    @media (max-width: 640px) { .nav a span { display: none; } .brand { font-size: 0; } }
+    .nav a:hover, .side-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav a.active, .side-btn.active { background: var(--primary-soft); color: var(--primary-strong); }
     .menu-wrap { position: relative; }
     .backdrop { position: fixed; inset: 0; z-index: 5; background: none; border: 0; cursor: default; }
-    .menu { position: absolute; right: 0; top: calc(100% + .4rem); width: 230px; z-index: 6; }
+    .menu { position: absolute; left: calc(100% + .5rem); bottom: 0; width: 250px; z-index: 6; }
+    .menu h3 { margin: 0; }
     .seg { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
     .seg button { flex: 1; padding: .35rem; border: 0; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
     .seg button + button { border-left: 1px solid var(--border); }
     .seg button.on { background: var(--primary-soft); color: var(--primary-strong); }
-    main { flex: 1; padding: 1rem; max-width: 1200px; width: 100%; margin: 0 auto; }
+    main { min-width: 0; min-height: 0; padding: .75rem; overflow: auto; }
   `,
   host: { '(document:keydown.escape)': 'menu.set(false)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -119,26 +127,34 @@ export class Shell implements OnInit {
   protected readonly data = inject(DataService);
   protected readonly prefs = inject(PrefsService);
   protected readonly update = inject(UpdateService);
+  private readonly confirm = inject(ConfirmService);
+  private readonly i18n = inject(I18n);
   protected readonly menu = signal(false);
   protected readonly withLogin = BACKEND === 'api';
   protected readonly dataDir = dataFolder();
 
   protected readonly nav = [
-    { path: '/repertoire', icon: 'list_alt', label: 'nav.repertoire' as const },
-    { path: '/products', icon: 'account_tree', label: 'nav.products' as const },
-    { path: '/accessories', icon: 'extension', label: 'nav.accessories' as const },
-    { path: '/associations', icon: 'link', label: 'nav.associations' as const },
-  ];
-  protected readonly themes: { id: Theme; icon: string; label: 'prefs.theme.light' | 'prefs.theme.dark' | 'prefs.theme.auto' }[] = [
-    { id: 'light', icon: 'light_mode', label: 'prefs.theme.light' },
-    { id: 'dark', icon: 'dark_mode', label: 'prefs.theme.dark' },
-    { id: 'auto', icon: 'contrast', label: 'prefs.theme.auto' },
+    { path: '/home', icon: 'home', label: 'nav.home' as const },
+    { path: '/assembly', icon: 'construction', label: 'nav.assembly' as const },
+    { path: '/registry', icon: 'inventory_2', label: 'nav.registry' as const },
   ];
   protected readonly langs: Lang[] = ['it', 'en'];
+  protected readonly theme = computed(() => THEMES.find((t) => t.id === this.prefs.theme()) ?? THEMES[2]);
 
   ngOnInit() {
     this.data.load().catch((err) => this.data.notifyError(err));
     void this.update.startup();
+  }
+
+  /** Chiaro → scuro → sistema. */
+  protected nextTheme() {
+    const i = THEMES.findIndex((t) => t.id === this.prefs.theme());
+    this.prefs.theme.set(THEMES[(i + 1) % THEMES.length].id);
+  }
+
+  protected async loadDemo() {
+    this.menu.set(false);
+    if (await this.confirm.ask(this.i18n.t('prefs.demoConfirm'), 'prefs.demo')) await this.data.loadDemo();
   }
 
   protected openData() {

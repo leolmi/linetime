@@ -5,6 +5,9 @@ import { BACKEND } from './core/env';
 /** Login solo con i dati sul server: nell'app desktop i dati sono dell'utente del PC. */
 const withLogin = BACKEND === 'api';
 
+/** Le pagine con modifiche non salvate chiedono conferma prima di uscire. */
+const unsaved = (page: { canLeave?: () => Promise<boolean> }) => page.canLeave?.() ?? true;
+
 export const appRoutes: Route[] = [
   ...(withLogin ? [{ path: 'login', loadComponent: () => import('./pages/login').then((m) => m.LoginPage) }] : []),
   {
@@ -12,12 +15,19 @@ export const appRoutes: Route[] = [
     canActivate: withLogin ? [authGuard] : [],
     loadComponent: () => import('./shell/shell').then((m) => m.Shell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'repertoire' },
-      { path: 'repertoire', loadComponent: () => import('./pages/repertoire').then((m) => m.RepertoirePage) },
-      { path: 'repertoire/:id', loadComponent: () => import('./pages/finished-editor').then((m) => m.FinishedEditorPage) },
-      { path: 'products', loadComponent: () => import('./pages/products').then((m) => m.ProductsPage) },
-      { path: 'accessories', loadComponent: () => import('./pages/accessories').then((m) => m.AccessoriesPage) },
-      { path: 'associations', loadComponent: () => import('./pages/associations').then((m) => m.AssociationsPage) },
+      { path: '', pathMatch: 'full', redirectTo: 'home' },
+      { path: 'home', loadComponent: () => import('./pages/home').then((m) => m.HomePage) },
+      { path: 'assembly', canDeactivate: [unsaved], loadComponent: () => import('./pages/assembly').then((m) => m.AssemblyPage) },
+      { path: 'assembly/:id', canDeactivate: [unsaved], loadComponent: () => import('./pages/assembly').then((m) => m.AssemblyPage) },
+      {
+        path: 'registry',
+        loadComponent: () => import('./pages/registry').then((m) => m.RegistryPage),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'products' },
+          { path: 'products', canDeactivate: [unsaved], loadComponent: () => import('./pages/products').then((m) => m.ProductsPage) },
+          { path: 'parts', canDeactivate: [unsaved], loadComponent: () => import('./pages/parts').then((m) => m.PartsPage) },
+        ],
+      },
     ],
   },
   { path: '**', redirectTo: '' },
