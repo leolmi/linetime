@@ -47,7 +47,7 @@ import { ProductIconView } from './product-icons';
     .tree { list-style: none; margin: 0; padding: 0; }
     .sub { padding-left: 1.5rem; }
     .item { display: flex; padding: .2rem .3rem; border-radius: var(--radius); }
-    .item:hover { background: var(--surface-2); }
+    .item:hover { background: var(--g-head); }
     .pi { color: var(--primary); }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

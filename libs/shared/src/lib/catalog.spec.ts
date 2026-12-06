@@ -8,6 +8,8 @@ import {
   parseCatalog,
   saveAccessory,
   saveFinished,
+  saveLabs,
+  savePartNode,
   savePartCategories,
   saveProduct,
 } from './catalog';
@@ -18,14 +20,14 @@ const product: BaseProduct = {
   name: ' Sedia ',
   levels: ['base', 'taglia'],
   children: [
-    { id: 'b1', name: 'Classica', children: [{ id: 'l1', name: 'S', baseTime: 3600 }] },
-    { id: 'l2', name: 'Sgabello', baseTime: 600 },
+    { id: 'b1', name: 'Classica', children: [{ id: 'l1', name: 'S', times: [{ time: 3600 }] }] },
+    { id: 'l2', name: 'Sgabello', times: [{ time: 600 }] },
   ],
 };
 
 function seed(): { catalog: Catalog; productId: string; accId: string; fpId: string } {
   let r1 = saveProduct(emptyCatalog(), product);
-  const r2 = saveAccessory(r1.catalog, { id: '', name: 'Cuscino', duration: 60, targets: ['b1', 'l2'] });
+  const r2 = saveAccessory(r1.catalog, { id: '', name: 'Cuscino', times: [{ time: 60 }], targets: ['b1', 'l2'] });
   const r3 = saveFinished(r2.catalog, {
     id: '',
     name: 'Sedia S',
@@ -56,7 +58,7 @@ describe('catalog', () => {
 
   it('rifiuta dati non validi e id inesistenti', () => {
     expect(code(() => saveProduct(emptyCatalog(), { ...product, name: '' }))).toEqual(['validation', 'name']);
-    expect(code(() => saveAccessory(emptyCatalog(), { id: 'x', name: 'A', duration: 1, targets: [] }))).toEqual(['not-found']);
+    expect(code(() => saveAccessory(emptyCatalog(), { id: 'x', name: 'A', times: [{ time: 1 }], targets: [] }))).toEqual(['not-found']);
   });
 
   it('non toglie foglie usate dai prodotti finiti', () => {
@@ -88,7 +90,7 @@ describe('catalog', () => {
 describe('savePartCategories', () => {
   it('moves the parts of a removed category to the nearest kept ancestor', () => {
     let c = savePartCategories(emptyCatalog(), [{ id: 'a', name: 'A', children: [{ id: 'b', name: 'B' }] }]);
-    c = saveAccessory(c, { id: '', name: 'P', duration: 60, targets: [], categoryId: 'b' }).catalog;
+    c = saveAccessory(c, { id: '', name: 'P', times: [{ time: 60 }], targets: [], categoryId: 'b' }).catalog;
     c = savePartCategories(c, [{ id: 'a', name: 'A' }]);
     expect(c.accessories[0].categoryId).toBe('a');
     c = savePartCategories(c, []);
@@ -96,7 +98,46 @@ describe('savePartCategories', () => {
   });
 
   it('rejects unknown categories and empty names', () => {
-    expect(() => saveAccessory(emptyCatalog(), { id: '', name: 'P', duration: 0, targets: [], categoryId: 'x' })).toThrow(CatalogError);
+    expect(() => saveAccessory(emptyCatalog(), { id: '', name: 'P', times: [{ time: 0 }], targets: [], categoryId: 'x' })).toThrow(CatalogError);
     expect(() => savePartCategories(emptyCatalog(), [{ id: 'a', name: ' ' }])).toThrow(CatalogError);
+  });
+});
+
+describe('labs', () => {
+  it('rejects times on unknown labs and blocks removing a used lab', () => {
+    const two = [{ labId: 'a', time: 60 }, { labId: 'b', time: 30 }];
+    expect(() => saveAccessory(emptyCatalog(), { id: '', name: 'P', times: two, targets: [] })).toThrow(CatalogError);
+    let c = saveLabs(emptyCatalog(), [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]);
+    c = saveAccessory(c, { id: '', name: 'P', times: two, targets: [] }).catalog;
+    expect(() => saveLabs(c, [{ id: 'a', name: 'A' }])).toThrow(CatalogError);
+    expect(saveLabs(c, [{ id: 'a', name: 'A1' }, { id: 'b', name: 'B' }]).labs[0].name).toBe('A1');
+    expect(() => saveLabs(c, [{ id: 'a', name: 'A' }, { id: 'b', name: 'a' }])).toThrow(CatalogError);
+  });
+});
+
+describe('parseCatalog', () => {
+  it('converts single times of the first version', () => {
+    const c = parseCatalog(JSON.stringify({
+      products: [{ id: 'p', name: 'P', levels: [], children: [{ id: 'n', name: 'N', baseTime: 60 }] }],
+      accessories: [{ id: 'a', name: 'A', duration: 30, targets: [] }],
+    }));
+    expect(c.products[0].children[0]).toEqual({ id: 'n', name: 'N', times: [{ time: 60 }] });
+    expect(c.accessories[0]).toEqual({ id: 'a', name: 'A', times: [{ time: 30 }], targets: [] });
+    expect(c.labs).toEqual([]);
+  });
+});
+
+describe('savePartNode', () => {
+  it('turns an empty category into a part and back, keeping the id', () => {
+    let c = savePartNode(emptyCatalog(), { id: 'g', name: 'Gruppo', times: [], targets: [] });
+    c = savePartNode(c, { id: 'x', name: 'X', parentId: 'g', times: [], targets: [] });
+    expect(c.partCategories).toEqual([{ id: 'g', name: 'Gruppo', children: [{ id: 'x', name: 'X' }] }]);
+    c = savePartNode(c, { id: 'x', name: 'X', parentId: 'g', times: [{ time: 60 }], targets: [] });
+    expect(c.partCategories).toEqual([{ id: 'g', name: 'Gruppo' }]);
+    expect(c.accessories).toEqual([{ id: 'x', name: 'X', categoryId: 'g', times: [{ time: 60 }], targets: [] }]);
+    expect(() => savePartNode(c, { id: 'g', name: 'Gruppo', times: [{ time: 1 }], targets: [] })).toThrow(CatalogError);
+    c = savePartNode(c, { id: 'x', name: 'X', description: 'd', parentId: 'g', times: [], targets: [] });
+    expect(c.accessories).toEqual([]);
+    expect(c.partCategories).toEqual([{ id: 'g', name: 'Gruppo', children: [{ id: 'x', name: 'X', description: 'd' }] }]);
   });
 });

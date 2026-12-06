@@ -1,8 +1,8 @@
 .toast {
   position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 10;
   display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; max-width: 90vw;
-  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--ok);
-  border-radius: var(--radius); box-shadow: var(--shadow); cursor: pointer; color: var(--text); font: inherit;
+  background: var(--g-surface); border: 0; box-shadow: inset 4px 0 0 var(--ok), var(--shadow);
+  border-radius: var(--radius); cursor: pointer; color: var(--text); font: inherit;
 }
-.toast.error { border-left-color: var(--danger); }
+.toast.error { background: var(--g-danger); box-shadow: inset 4px 0 0 var(--danger), var(--shadow); }
   

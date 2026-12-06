@@ -99,7 +99,7 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
     lt-update-dialog { position: absolute; }
     .side {
       display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .6rem 0;
-      background: var(--surface); border-right: 1px solid var(--border); z-index: 5;
+      background: var(--g-side); z-index: 5;
     }
     .brand { color: var(--primary); padding: .25rem; margin-bottom: .5rem; }
     .nav { display: flex; flex-direction: column; gap: .35rem; }
@@ -107,16 +107,16 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
       display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius);
       color: var(--text-muted); background: none; border: 0; cursor: pointer; text-decoration: none;
     }
-    .nav a:hover, .side-btn:hover { background: var(--surface-2); color: var(--text); }
-    .nav a.active, .side-btn.active { background: var(--primary-soft); color: var(--primary-strong); }
+    .nav a:hover, .side-btn:hover { background: var(--g-btn-hover); color: var(--text); }
+    .nav a.active, .side-btn.active { background: var(--g-soft); color: var(--primary-strong); }
     .menu-wrap { position: relative; }
     .backdrop { position: fixed; inset: 0; z-index: 5; background: none; border: 0; cursor: default; }
     .menu { position: absolute; left: calc(100% + .5rem); bottom: 0; width: 250px; z-index: 6; }
     .menu h3 { margin: 0; }
-    .seg { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-    .seg button { flex: 1; padding: .35rem; border: 0; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
-    .seg button + button { border-left: 1px solid var(--border); }
-    .seg button.on { background: var(--primary-soft); color: var(--primary-strong); }
+    .seg { display: flex; gap: 2px; padding: 2px; background: var(--g-field); border-radius: var(--radius); }
+    .seg button { flex: 1; padding: .35rem; border: 0; border-radius: calc(var(--radius) - 2px); background: none; color: var(--text); cursor: pointer; font: inherit; }
+    .seg button:hover:not(.on) { background: var(--g-btn-hover); }
+    .seg button.on { background: var(--g-soft); color: var(--primary-strong); }
     main { min-width: 0; min-height: 0; padding: .75rem; overflow: auto; }
   `,
   host: { '(document:keydown.escape)': 'menu.set(false)' },

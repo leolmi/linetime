@@ -1,17 +1,24 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, WritableSignal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   Accessory,
+  AccessoryUse,
   BaseProduct,
   CategoryNode,
+  chooseLabs,
   computeTimes,
+  LabStrategy,
+  LabTime,
   FinishedProduct,
   findPath,
-  formatDuration,
   isApplicable,
+  isCategory,
   isLeaf,
+  nodeAt,
   PartCategory,
+  pickTime,
   TimeBreakdown,
 } from '@linetime/shared';
 import { DataService } from '../core/data.service';
@@ -22,6 +29,7 @@ import { DrillList, DrillNode } from '../ui/drill-list';
 import { FinishedList } from '../ui/finished-list';
 import { ProductIconView } from '../ui/product-icons';
 import { ConfirmService, DurPipe, Icon } from '../ui/ui';
+import { timesLabel } from './times-label';
 
 type Tab = 'products' | 'parts';
 
@@ -30,12 +38,10 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
 /** Vista assemblaggio: elenco a sinistra, editor al centro, prodotti base o parti compatibili a destra. */
 @Component({
   selector: 'lt-assembly',
-  imports: [FormsModule, RouterLink, TPipe, Icon, DurPipe, DrillList, FinishedList, ProductIconView],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TPipe, Icon, DurPipe, DrillList, FinishedList, ProductIconView],
   template: `
     <div class="cols asm">
-      <lt-finished-list [(query)]="state.assemblyQuery" [isSelected]="isCurrent" (picked)="open($event.id)">
-        <button class="lt-btn icon" (click)="open('')" [title]="'fp.new' | t"><lt-icon name="add" /></button>
-      </lt-finished-list>
+      <lt-finished-list [(query)]="state.assemblyQuery" [isSelected]="isCurrent" (picked)="open($event.fp.id)" />
 
       <!-- Editor -->
       <section class="panel editor">
@@ -53,6 +59,15 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
           <div class="total">
             <span class="lt-label">{{ 'time.total' | t }}</span>
             <span class="mono">{{ (times()?.total ?? null) | dur }}</span>
+            @if (times()?.labs; as n) {
+              <span class="labs muted">{{ (n === 1 ? 'asm.labOne' : 'asm.labCount') | t: n }}</span>
+            }
+            @if (hasChoices()) {
+              <span class="quick">
+                <button class="lt-btn icon" (click)="quick('time')" [title]="'asm.quickTime' | t"><lt-icon name="timer" [size]="18" /></button>
+                <button class="lt-btn icon" (click)="quick('labs')" [title]="'asm.quickLabs' | t"><lt-icon name="workspaces" [size]="18" /></button>
+              </span>
+            }
           </div>
         </header>
 
@@ -65,7 +80,8 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
                 <div class="lt-label">{{ 'asm.base' | t }}</div>
                 <strong>{{ b.path }}</strong>
               </div>
-              <span class="mono">{{ b.leaf.baseTime | dur }}</span>
+              <ng-container *ngTemplateOutlet="labCell; context: { times: b.leaf.times, lab: d().baseLabId, row: -1 }" />
+              <span class="mono">{{ b.time | dur }}</span>
               <button class="lt-btn icon" (click)="tab.set('products')" [title]="'asm.change' | t"><lt-icon name="swap_horiz" /></button>
               <button class="lt-btn icon danger" (click)="removeBase()" [title]="'asm.removeBase' | t"><lt-icon name="close" /></button>
             </div>
@@ -83,8 +99,9 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
                       <span class="mono">{{ u.quantity }}</span>
                       <button class="lt-btn icon" (click)="addQty(i, 1)" [attr.aria-label]="'+'"><lt-icon name="add" [size]="16" /></button>
                     </span>
-                    <span class="mono muted unit">× {{ unit(u.accessoryId) | dur }}</span>
-                    <span class="mono sub">{{ unit(u.accessoryId) * u.quantity | dur }}</span>
+                    <ng-container *ngTemplateOutlet="labCell; context: { times: data.partById().get(u.accessoryId)?.times, lab: u.labId, row: i }" />
+                    <span class="mono muted unit">× {{ unit(u) | dur }}</span>
+                    <span class="mono sub">{{ unit(u) * u.quantity | dur }}</span>
                     <button class="lt-btn icon danger" (click)="removeUse(u.accessoryId)" [title]="'common.delete' | t">
                       <lt-icon name="close" [size]="18" />
                     </button>
@@ -113,6 +130,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
           @if (dirty()) {
             <button class="lt-btn" (click)="revert()">{{ 'common.cancel' | t }}</button>
           }
+          <button class="lt-btn" [disabled]="!d().id && !dirty()" (click)="open('')"><lt-icon name="add" />{{ 'fp.newShort' | t }}</button>
           <button class="lt-btn primary" [disabled]="busy() || !d().leafId || !dirty()" (click)="save()">
             <lt-icon name="save" />{{ 'common.save' | t }}
           </button>
@@ -141,6 +159,19 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
         </div>
       </section>
     </div>
+
+    <!-- Laboratorio di una riga: scelta se ci sono più tempi, altrimenti solo il nome (se c'è) -->
+    <ng-template #labCell let-times="times" let-lab="lab" let-row="row">
+      @if (times?.length > 1) {
+        <select class="lt-select lab" (change)="setLab(row, $any($event.target).value)" [attr.aria-label]="'times.lab' | t">
+          @for (t of times; track t.labId) {
+            <option [value]="t.labId" [selected]="t.labId === pickLab(times, lab)">{{ data.labName(t.labId) }}</option>
+          }
+        </select>
+      } @else if (data.labName(times?.[0]?.labId); as name) {
+        <span class="lab muted">{{ name }}</span>
+      }
+    </ng-template>
   `,
   styles: `
     .asm { grid-template-columns: minmax(220px, 280px) minmax(360px, 1fr) minmax(240px, 320px); }
@@ -151,26 +182,30 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
     .code { width: 8em; }
     .total { display: flex; flex-direction: column; align-items: flex-end; min-width: 6rem; }
     .total .mono { font-size: 1.6rem; font-weight: 600; color: var(--primary); line-height: 1.1; }
+    .total .labs { font-size: .8rem; }
+    .quick { display: inline-flex; gap: .1rem; margin-top: .2rem; }
+    select.lab { padding: .2rem .3rem; font-size: .8rem; max-width: 12em; flex: none; cursor: pointer; text-overflow: ellipsis; }
+    span.lab { font-size: .8rem; max-width: 12em; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .drop { padding: .75rem; outline: 2px dashed transparent; outline-offset: -6px; transition: outline-color .1s; }
     .drop.over { outline-color: var(--primary); background: color-mix(in srgb, var(--primary-soft) 40%, transparent); }
     .base {
       display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem;
-      border: 1px solid var(--primary); border-radius: var(--radius); background: var(--primary-soft);
+      border-radius: var(--radius); background: var(--g-soft);
     }
     .pi { color: var(--primary); }
     .uses { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .3rem; }
     .uses li {
       display: flex; align-items: center; gap: .5rem; padding: .3rem .4rem .3rem .3rem;
-      border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: grab;
+      border-radius: var(--radius); background: var(--g-btn); cursor: grab;
     }
-    .uses li.bad { border-color: var(--danger); }
+    .uses li.bad { background: var(--g-danger); }
     .qty { display: inline-flex; align-items: center; gap: .1rem; }
     .qty .mono { min-width: 1.5em; text-align: center; }
     .unit { font-size: .8rem; min-width: 4.5em; text-align: right; }
     .sub { min-width: 3.5em; text-align: right; }
     .hint { display: flex; align-items: center; gap: .4rem; font-size: .85rem; margin: .75rem 0 0; }
     .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1rem; }
-    .palette.over { border-color: var(--danger); }
+    .palette.over { background: var(--g-danger); }
     .palette .panel-body { display: flex; flex-direction: column; }
     .palette lt-drill-list { flex: 1; }
     .remove-zone { margin: auto; display: flex; flex-direction: column; align-items: center; gap: .5rem; color: var(--danger); }
@@ -223,7 +258,8 @@ export class AssemblyPage {
     this.partPath.set([]);
     const product = this.data.productById().get(draft.productId);
     // la palette dei prodotti si apre sul livello che contiene la foglia scelta
-    this.productPath.set(product ? [product.id, ...(findPath(product, draft.leafId) ?? []).slice(0, -1).map((n) => n.id)] : []);
+    const path = product ? findPath(product, draft.leafId) : null;
+    this.productPath.set(product && path?.length ? [product.id, ...path.slice(0, -1).map((n) => n.id)] : []);
   }
 
   protected readonly isCurrent = (id: string) => this.d().id === id;
@@ -234,9 +270,10 @@ export class AssemblyPage {
     const product = this.product();
     if (!product) return null;
     const path = findPath(product, this.d().leafId);
-    const leaf = path?.[path.length - 1];
+    const leaf = nodeAt(product, this.d().leafId);
     if (!path || !leaf || !isLeaf(leaf)) return null;
-    return { product, leaf, path: [product.name, ...path.map((n) => n.name)].join(' › ') };
+    const time = pickTime(leaf.times, this.d().baseLabId)?.time ?? 0;
+    return { product, leaf, time, path: [product.name, ...path.map((n) => n.name)].join(' › ') };
   });
 
   protected readonly times = computed<TimeBreakdown | null>(() => {
@@ -249,20 +286,19 @@ export class AssemblyPage {
     }
   });
 
-  /** Albero dei prodotti base per la palette: le foglie si trascinano nell'editor. */
+  /**
+   * Albero dei prodotti base per la palette: le foglie (anche un prodotto base foglia) si
+   * trascinano nell'editor; gli elementi incompleti e le categorie senza foglie non compaiono.
+   */
   protected readonly productNodes = computed<DrillNode[]>(() => {
-    const leafNode = (p: BaseProduct, n: CategoryNode): DrillNode =>
-      isLeaf(n)
-        ? { id: n.id, name: n.name, icon: 'radio_button_unchecked', meta: formatDuration(n.baseTime ?? 0), drag: { kind: 'leaf', productId: p.id, leafId: n.id } }
-        : { id: n.id, name: n.name, folder: true, children: (n.children ?? []).map((c) => leafNode(p, c)) };
-    return this.data.products().map((p) => ({
-      id: p.id,
-      name: p.name,
-      folder: true,
-      productIcon: p.icon ?? 'other',
-      hint: p.description,
-      children: p.children.map((n) => leafNode(p, n)),
-    }));
+    const toNode = (p: BaseProduct, n: CategoryNode, productIcon?: string): DrillNode | null => {
+      const base = { id: n.id, name: n.name, hint: n.description, productIcon };
+      if (isLeaf(n)) return { ...base, icon: 'radio_button_unchecked', meta: timesLabel(n.times), drag: { kind: 'leaf', productId: p.id, leafId: n.id } };
+      if (!isCategory(n)) return null;
+      const children = n.children!.map((c) => toNode(p, c)).filter((c): c is DrillNode => !!c);
+      return children.length ? { ...base, folder: true, children } : null;
+    };
+    return this.data.products().map((p) => toNode(p, p, p.icon ?? 'other')).filter((n): n is DrillNode => !!n);
   });
 
   /** Parti compatibili con la base scelta, nelle loro categorie (solo quelle non vuote). */
@@ -276,7 +312,7 @@ export class AssemblyPage {
       id: a.id,
       name: a.name,
       icon: 'extension',
-      meta: formatDuration(a.duration, a.duration % 60 !== 0),
+      meta: timesLabel(a.times),
       badge: used.has(a.id) ? `× ${used.get(a.id)}` : undefined,
       hint: a.description,
       drag: { kind: 'part', id: a.id },
@@ -304,7 +340,29 @@ export class AssemblyPage {
     return this.compatible(id) ? (this.data.partById().get(id)?.description ?? '') : this.i18n.t('asm.incompatible');
   }
 
-  protected unit = (id: string) => this.data.partById().get(id)?.duration ?? 0;
+  protected unit = (u: AccessoryUse) => pickTime(this.data.partById().get(u.accessoryId)?.times, u.labId)?.time ?? 0;
+
+  /** Laboratorio effettivo di una riga (senza scelta valida vale il primo tempo). */
+  protected pickLab = (times: LabTime[], lab?: string) => pickTime(times, lab)?.labId;
+
+  /** Imposta il laboratorio di una riga: -1 = base, altrimenti indice della parte. */
+  protected setLab(row: number, labId: string) {
+    if (row < 0) this.patch({ baseLabId: labId });
+    else this.d.update((d) => ({ ...d, accessories: d.accessories.map((u, j) => (j === row ? { ...u, labId } : u)) }));
+  }
+
+  /** True se almeno una riga ha più tempi (quindi un laboratorio da scegliere). */
+  protected readonly hasChoices = computed(() => {
+    const b = this.base();
+    if (!b) return false;
+    return (b.leaf.times?.length ?? 0) > 1 || this.d().accessories.some((u) => (this.data.partById().get(u.accessoryId)?.times.length ?? 0) > 1);
+  });
+
+  /** Scorciatoie: tempo minore o meno laboratori su tutte le righe. */
+  protected quick(strategy: LabStrategy) {
+    const product = this.product();
+    if (product) this.d.set(chooseLabs(this.d(), product, this.data.accessories(), strategy));
+  }
 
   protected patch(change: Partial<FinishedProduct>) {
     this.d.update((d) => ({ ...d, ...change }));
@@ -316,13 +374,38 @@ export class AssemblyPage {
     if (n.drag?.kind === 'leaf') this.setBase(n.drag.productId, n.drag.leafId);
   }
 
-  private setBase(productId: string, leafId: string) {
+  /** Percorso leggibile di una foglia: "Zaino › Medio". */
+  private leafLabel(productId: string, leafId: string): string {
+    const product = this.data.productById().get(productId);
+    if (!product) return '?';
+    return [product.name, ...(findPath(product, leafId) ?? []).map((n) => n.name)].join(' › ');
+  }
+
+  /** Imposta la base; se ce n'era già una chiede conferma (le parti non compatibili vengono tolte). */
+  private async setBase(productId: string, leafId: string) {
     const product = this.data.productById().get(productId);
     if (!product) return;
+    const current = this.d();
+    if (current.leafId === leafId && current.productId === productId) {
+      this.tab.set('parts');
+      return;
+    }
+    if (current.leafId) {
+      const dropped = current.accessories.filter((u) => {
+        const part = this.data.partById().get(u.accessoryId);
+        return !part || !isApplicable(part, product, leafId);
+      }).length;
+      const text = [
+        this.i18n.t('asm.confirmBase', current.name || '…', this.leafLabel(current.productId, current.leafId), this.leafLabel(productId, leafId)),
+        dropped ? this.i18n.t('asm.confirmBaseDrop', dropped) : '',
+      ].filter(Boolean).join(' ');
+      if (!(await this.confirm.ask(text, 'asm.doChange'))) return;
+    }
     this.d.update((d) => ({
       ...d,
       productId,
       leafId,
+      baseLabId: undefined,
       // restano solo le parti compatibili con la nuova base
       accessories: d.accessories.filter((u) => {
         const part = this.data.partById().get(u.accessoryId);
@@ -333,8 +416,10 @@ export class AssemblyPage {
     this.tab.set('parts');
   }
 
-  protected removeBase() {
-    this.patch({ productId: '', leafId: '' });
+  protected async removeBase() {
+    const d = this.d();
+    if (d.id && !(await this.confirm.ask(this.i18n.t('asm.confirmRemoveBase', d.name || '…'), 'asm.doRemove'))) return;
+    this.patch({ productId: '', leafId: '', baseLabId: undefined });
     this.tab.set('products');
   }
 

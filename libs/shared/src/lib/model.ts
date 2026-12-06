@@ -1,22 +1,37 @@
 /** Durata espressa in secondi interi. */
 export type Seconds = number;
 
-/** Nodo dell'albero categorie di un prodotto base. Senza figli = foglia (PB vero e proprio). */
+/** Laboratorio in cui si esegue una lavorazione. */
+export interface Lab {
+  id: string;
+  name: string;
+}
+
+/**
+ * Tempo di una lavorazione. Con un solo tempo il laboratorio può mancare;
+ * con più tempi ognuno ha il suo laboratorio (diverso dagli altri).
+ */
+export interface LabTime {
+  labId?: string;
+  time: Seconds;
+}
+
+/**
+ * Elemento dell'albero di un prodotto base, in uno di tre stati:
+ * - vuoto: né tempi né figli (ancora da decidere, non assemblabile);
+ * - foglia: ha almeno un tempo (e nessun figlio);
+ * - categoria: ha almeno un figlio (e nessun tempo).
+ */
 export interface CategoryNode {
   id: string;
   name: string;
   description?: string;
-  /** Sottocategorie; assenti o vuote per le foglie. */
   children?: CategoryNode[];
-  /** Tempo base di assemblaggio, significativo solo sulle foglie. */
-  baseTime?: Seconds;
+  times?: LabTime[];
 }
 
-/** Prodotto base (PB): radice dell'albero categorie (1-5 livelli). */
-export interface BaseProduct {
-  id: string;
-  name: string;
-  description?: string;
+/** Prodotto base (PB): radice dell'albero (1-5 livelli); può essere anche direttamente una foglia. */
+export interface BaseProduct extends CategoryNode {
   /** Nomi dei livelli, es. ['base', 'taglia']. */
   levels: string[];
   /** Icona della categoria di base (es. 'backpack', 'wallet'). */
@@ -28,6 +43,7 @@ export interface BaseProduct {
 export interface PartCategory {
   id: string;
   name: string;
+  description?: string;
   children?: PartCategory[];
 }
 
@@ -38,7 +54,8 @@ export interface Accessory {
   description?: string;
   /** Categoria della parte; assente = senza categoria (radice). */
   categoryId?: string;
-  duration: Seconds;
+  /** Tempi della parte (almeno uno). */
+  times: LabTime[];
   /**
    * Id di prodotti base o nodi a cui l'accessorio si applica
    * (vale per tutte le foglie sottostanti). Vuoto = generico.
@@ -49,6 +66,8 @@ export interface Accessory {
 export interface AccessoryUse {
   accessoryId: string;
   quantity: number;
+  /** Laboratorio scelto, se la parte ha più tempi. */
+  labId?: string;
 }
 
 /** Prodotto finito (PF) salvato nel repertorio dell'utente. */
@@ -58,7 +77,10 @@ export interface FinishedProduct {
   code?: string;
   notes?: string;
   productId: string;
+  /** Foglia scelta: un nodo dell'albero o il prodotto base stesso. */
   leafId: string;
+  /** Laboratorio scelto per la base, se la foglia ha più tempi. */
+  baseLabId?: string;
   accessories: AccessoryUse[];
 }
 
@@ -66,6 +88,7 @@ export interface TimeItem {
   accessoryId: string;
   name: string;
   quantity: number;
+  labId?: string;
   unit: Seconds;
   duration: Seconds;
 }
@@ -75,6 +98,9 @@ export interface TimeBreakdown {
   /** Percorso dei nomi dalla radice alla foglia, es. ['Sedia', 'Base', 'M']. */
   path: string[];
   base: Seconds;
+  baseLabId?: string;
   items: TimeItem[];
   total: Seconds;
+  /** Laboratori diversi coinvolti (0 se nessun tempo specifica il laboratorio). */
+  labs: number;
 }

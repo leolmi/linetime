@@ -24,11 +24,11 @@ import { TimesTable } from './times-table';
       </div>
       <button class="lt-btn icon" (click)="closed.emit()" [title]="'common.close' | t"><lt-icon name="close" /></button>
     </header>
+    @if (fp().notes) {
+      <p class="notes muted">{{ fp().notes }}</p>
+    }
     @if (times(); as tm) {
       <lt-times-table [times]="tm" />
-    }
-    @if (fp().notes) {
-      <p class="notes">{{ fp().notes }}</p>
     }
     <div class="row end">
       <a class="lt-btn primary" [routerLink]="['/assembly', fp().id]"><lt-icon name="construction" />{{ 'card.assemble' | t }}</a>
@@ -39,10 +39,10 @@ import { TimesTable } from './times-table';
     .head { display: flex; align-items: center; gap: .75rem; }
     h2 { margin: 0; }
     .pi { color: var(--primary); }
-    .code { padding: 0 .35rem; border-radius: 4px; background: var(--surface-2); font-weight: 400; }
+    .code { padding: 0 .35rem; border-radius: 4px; background: var(--g-field); font-weight: 400; }
     .total { display: flex; flex-direction: column; align-items: flex-end; }
     .total .mono { font-size: 1.5rem; font-weight: 600; color: var(--primary); line-height: 1.1; }
-    .notes { white-space: pre-wrap; margin: 0; padding: .5rem .75rem; background: var(--surface-2); border-radius: var(--radius); }
+    .notes { white-space: pre-wrap; margin: -.25rem 0 0; }
   `,
   host: { class: 'card' },
   changeDetection: ChangeDetectionStrategy.OnPush,

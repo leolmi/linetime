@@ -1,4 +1,4 @@
-import { Accessory, FinishedProduct, PartCategory } from './model';
+import { Accessory, FinishedProduct, Lab, LabTime, PartCategory } from './model';
 import { Catalog } from './catalog';
 
 /** Dati di prova (zaini): tempi verosimili ma non reali. */
@@ -68,12 +68,25 @@ const rows: Row[] = [
 const FUNCTIONAL = 'demo-cat-componenti';
 const groupId = (rowId: string) => `demo-cat-${rowId.slice(0, 3)}`;
 
+const INTERNAL = 'demo-lab-interno';
+const EXTERNAL = 'demo-lab-esterno';
+const labs: Lab[] = [
+  { id: INTERNAL, name: 'Laboratorio interno' },
+  { id: EXTERNAL, name: 'Laboratorio esterno' },
+];
+/** Parti lavorabili in due laboratori: all'esterno costano un quarto di tempo in meno. */
+const twoLabs = new Set(['p01c', 'p04b', 'p06b', 'p10b']);
+const partTimes = (id: string, minutes: number): LabTime[] =>
+  twoLabs.has(id)
+    ? [{ labId: INTERNAL, time: min(minutes) }, { labId: EXTERNAL, time: min(minutes * 0.75) }]
+    : [{ time: min(minutes) }];
+
 const parts: Accessory[] = rows.map(([id, , variant, unit, text, minutes, targets]) => ({
   id: `demo-${id}`,
   name: variant,
   description: `${unit[0].toUpperCase()}${unit.slice(1)}. ${text}`,
   categoryId: groupId(id),
-  duration: min(minutes),
+  times: partTimes(id, minutes),
   targets: targets ?? [],
 }));
 
@@ -102,14 +115,15 @@ export const demoCatalog = (): Catalog => ({
       levels: ['taglia'],
       icon: 'backpack',
       children: [
-        { id: SMALL, name: 'Piccolo', description: 'Fino a 15 L', baseTime: min(35) },
-        { id: MEDIUM, name: 'Medio', description: '16-30 L', baseTime: min(50) },
-        { id: LARGE, name: 'Grande', description: 'Oltre 30 L', baseTime: min(70) },
+        { id: SMALL, name: 'Piccolo', description: 'Fino a 15 L', times: [{ time: min(35) }] },
+        { id: MEDIUM, name: 'Medio', description: '16-30 L', times: [{ time: min(50) }] },
+        { id: LARGE, name: 'Grande', description: 'Oltre 30 L', times: [{ labId: INTERNAL, time: min(70) }, { labId: EXTERNAL, time: min(60) }] },
       ],
     },
   ],
   accessories: parts,
   partCategories,
+  labs,
   finished: [
     fp('city', 'Zaino city', 'ZC-01', SMALL, [['p01a', 1], ['p02a', 1], ['p04a', 1], ['p07a', 1], ['p08a', 1], ['p10a', 1], ['p15a', 2]]),
     fp('urban', 'Zaino urbano in pelle', 'ZU-02', MEDIUM, [

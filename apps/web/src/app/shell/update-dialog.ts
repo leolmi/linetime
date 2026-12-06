@@ -46,7 +46,7 @@ import { Icon } from '../ui/ui';
     h3 { margin-top: 0; }
     .notes {
       white-space: pre-wrap; max-height: 200px; overflow: auto; padding: .5rem .75rem;
-      border-radius: var(--radius); background: var(--surface-2); font-size: .9em;
+      border-radius: var(--radius); background: var(--g-field); font-size: .9em;
     }
     a { color: var(--primary); }
     .warn { display: flex; align-items: flex-start; gap: .5rem; color: var(--danger); }

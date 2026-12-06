@@ -8,4 +8,5 @@ export class ViewState {
   /** Schede aperte nella home (id dei prodotti assemblati, la più recente prima). */
   readonly cards = signal<string[]>([]);
   readonly partsPath = signal<string[]>([]);
+  readonly productsPath = signal<string[]>([]);
 }

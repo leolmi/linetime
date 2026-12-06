@@ -15,6 +15,8 @@ export interface DrillNode {
   meta?: string;
   badge?: string;
   hint?: string;
+  /** Elemento incompleto: mostrato attenuato. */
+  muted?: boolean;
   drag?: DragPayload;
 }
 
@@ -30,10 +32,14 @@ export interface DrillNode {
       <button class="lt-btn icon" [disabled]="!trail().length" (click)="up()" aria-label="back">
         <lt-icon name="arrow_back" [size]="18" />
       </button>
-      <button class="crumb" [class.cur]="!trail().length" (click)="path.set([])">{{ rootLabel() }}</button>
+      <button class="crumb" [class.cur]="!trail().length && !tail()" (click)="path.set([])">{{ rootLabel() }}</button>
       @for (n of trail(); track n.id; let i = $index, last = $last) {
         <lt-icon name="chevron_right" [size]="16" class="muted" />
-        <button class="crumb" [class.cur]="last" (click)="path.set(path().slice(0, i + 1))">{{ n.name }}</button>
+        <button class="crumb" [class.cur]="last && !tail()" (click)="path.set(path().slice(0, i + 1))">{{ n.name }}</button>
+      }
+      @if (tail(); as t) {
+        <lt-icon name="chevron_right" [size]="16" class="muted" />
+        <span class="crumb cur">{{ t }}</span>
       }
     </nav>
     <ul class="lt-list items">
@@ -42,6 +48,7 @@ export interface DrillNode {
           <button
             [class.sel]="selectedId() === n.id"
             [class.folder]="n.folder"
+            [class.dim]="n.muted"
             [attr.draggable]="n.drag ? 'true' : null"
             [title]="n.hint ?? ''"
             (dragstart)="n.drag && drag($event, n.drag)"
@@ -69,10 +76,10 @@ export interface DrillNode {
     :host { display: flex; flex-direction: column; min-height: 0; }
     .crumbs {
       display: flex; align-items: center; flex-wrap: wrap; gap: .1rem; padding: .25rem .25rem .4rem;
-      border-bottom: 1px solid var(--border); margin-bottom: .35rem;
+      background: var(--g-head); border-radius: var(--radius); margin-bottom: .35rem;
     }
     .crumb { border: 0; background: none; color: var(--primary); font: inherit; font-size: .9rem; padding: .15rem .3rem; border-radius: var(--radius); cursor: pointer; }
-    .crumb:hover { background: var(--surface-2); }
+    .crumb:hover { background: var(--g-btn-hover); }
     .crumb.cur { color: var(--text); font-weight: 600; cursor: default; }
     .items { overflow: auto; flex: 1; min-height: 0; }
     .name { overflow: hidden; text-overflow: ellipsis; }
@@ -82,8 +89,10 @@ export interface DrillNode {
     [draggable='true'] { cursor: grab; }
     .grip { opacity: .5; }
     button:hover .grip { opacity: 1; }
-    .badge { font-size: .75rem; padding: 0 .45rem; border-radius: 1rem; background: var(--primary-soft); color: var(--primary-strong); }
+    .badge { font-size: .75rem; padding: 0 .45rem; border-radius: 1rem; background: var(--g-soft); color: var(--primary-strong); }
     .empty { padding: .5rem; }
+    .dim .name, .dim .ic, .dim .pi { opacity: .55; }
+    .dim .name { font-style: italic; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -92,6 +101,8 @@ export class DrillList {
   readonly rootLabel = input('');
   readonly emptyText = input('');
   readonly selectedId = input<string | null>(null);
+  /** Ultimo elemento del percorso, se non è una cartella (es. la foglia scelta). */
+  readonly tail = input<string | null>(null);
   /** Id delle cartelle aperte, dalla radice. */
   readonly path = model<string[]>([]);
   /** Clic su un elemento che non è una cartella. */

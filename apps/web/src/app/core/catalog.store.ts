@@ -27,6 +27,8 @@ export class StorageError extends Error {}
 
 /** Dove sta il catalogo. Ogni operazione restituisce il catalogo aggiornato. */
 export abstract class CatalogStore {
+  /** True se l'ultimo load non ha trovato dati salvati (primo avvio). */
+  fresh = false;
   abstract load(): Promise<Catalog>;
   abstract save<C extends Collection>(collection: C, item: ItemOf<C>): Promise<{ catalog: Catalog; saved: ItemOf<C> }>;
   abstract remove(collection: Collection, id: string): Promise<Catalog>;
@@ -50,6 +52,7 @@ export class LocalCatalogStore extends CatalogStore {
     const text = await readText(FILE).catch((err) => {
       throw new StorageError(String(err?.message ?? err));
     });
+    this.fresh = !text;
     this.catalog = text ? parseCatalog(text) : emptyCatalog();
     return this.catalog;
   }
@@ -98,7 +101,7 @@ export class ApiCatalogStore extends CatalogStore {
         firstValueFrom(this.http.get<Accessory[]>(`${API_BASE}/accessories`)),
         firstValueFrom(this.http.get<FinishedProduct[]>(`${API_BASE}/finished-products`)),
       ]);
-      return { products, accessories, partCategories: [], finished };
+      return { products, accessories, partCategories: [], labs: [], finished };
     } catch (err) {
       throw this.error(err);
     }

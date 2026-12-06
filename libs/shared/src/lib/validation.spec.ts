@@ -6,8 +6,8 @@ const product: BaseProduct = {
   name: 'Sedia',
   levels: ['base', 'taglia'],
   children: [
-    { id: 'b1', name: 'Classica', children: [{ id: 'l1', name: 'S', baseTime: 3600 }] },
-    { id: 'l2', name: 'Sgabello', baseTime: 600 },
+    { id: 'b1', name: 'Classica', children: [{ id: 'l1', name: 'S', times: [{ time: 3600 }] }] },
+    { id: 'l2', name: 'Sgabello', times: [{ time: 600 }] },
   ],
 };
 
@@ -20,18 +20,35 @@ describe('validation', () => {
     expect(validateProduct(product)).toEqual([]);
   });
 
-  it('segnala id duplicati, foglie senza tempo e profondità eccessiva', () => {
+  it('segnala id duplicati, elementi con tempi e figli e profondità eccessiva', () => {
     const deep = (d: number): BaseProduct['children'] =>
-      d === 0 ? [{ id: 'x', name: 'x', baseTime: 1 }] : [{ id: `d${d}`, name: 'd', children: deep(d - 1) }];
+      d === 0 ? [{ id: 'x', name: 'x', times: [{ time: 1 }] }] : [{ id: `d${d}`, name: 'd', children: deep(d - 1) }];
     expect(validateProduct({ ...product, children: deep(5) })).toContain('node.depth:x');
     expect(
-      validateProduct({ ...product, children: [{ id: 'a', name: 'a' }, { id: 'a', name: 'b', baseTime: 1 }] }),
-    ).toEqual(['node.baseTime:a', 'node.id:a']);
+      validateProduct({ ...product, children: [{ id: 'a', name: 'a' }, { id: 'a', name: 'b', times: [{ time: 1 }] }] }),
+    ).toEqual(['node.id:a']);
+    expect(
+      validateProduct({ ...product, children: [{ id: 'a', name: 'a', times: [{ time: 1 }], children: [{ id: 'c', name: 'c' }] }] }),
+    ).toEqual(['node:a.both']);
+  });
+
+  it('con più tempi chiede un laboratorio diverso per ciascuno', () => {
+    const leaf = (times: { labId?: string; time: number }[]) => validateProduct({ ...product, children: [{ id: 'a', name: 'a', times }] });
+    expect(leaf([{ time: 60 }])).toEqual([]);
+    expect(leaf([{ time: 60 }, { labId: 'x', time: 30 }])).toEqual(['node:a.lab.missing']);
+    expect(leaf([{ labId: 'x', time: 60 }, { labId: 'x', time: 30 }])).toEqual(['node:a.lab.duplicate']);
+    expect(leaf([{ labId: 'x', time: 60 }, { labId: 'y', time: 30 }])).toEqual([]);
+  });
+
+  it('il prodotto base può essere direttamente una foglia', () => {
+    const p: BaseProduct = { id: 'g', name: 'Guanti', levels: [], children: [], times: [{ time: 600 }] };
+    expect(validateProduct(p)).toEqual([]);
+    expect(validateFinishedProduct({ id: 'f', name: 'F', productId: 'g', leafId: 'g', accessories: [] }, p, [])).toEqual([]);
   });
 
   it('valida accessori e prodotti finiti', () => {
-    expect(validateAccessory({ id: 'a', name: 'A', duration: -1, targets: [] })).toEqual(['duration']);
-    const acc = [{ id: 'a1', name: 'A', duration: 60, targets: [] }];
+    expect(validateAccessory({ id: 'a', name: 'A', times: [{ time: -1 }], targets: [] })).toEqual(['part.time']);
+    const acc = [{ id: 'a1', name: 'A', times: [{ time: 60 }], targets: [] }];
     const fp = { id: 'f', name: 'F', productId: 'p1', leafId: 'b1', accessories: [{ accessoryId: 'a1', quantity: 0 }] };
     expect(validateFinishedProduct(fp, product, acc)).toEqual(['leafId', 'quantity:a1']);
     expect(validateFinishedProduct({ ...fp, leafId: 'l1', accessories: [] }, product, acc)).toEqual([]);

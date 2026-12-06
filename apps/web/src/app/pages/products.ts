@@ -1,134 +1,96 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { BaseProduct, leaves } from '@linetime/shared';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { BaseProduct, CategoryNode, findPath, isCategory, isLeaf, LabTime, MAX_DEPTH } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { I18n, TPipe } from '../core/i18n';
-import { ConfirmService, Icon } from '../ui/ui';
-import { PRODUCT_ICONS, ProductIcon, ProductIconView } from '../ui/product-icons';
-import { PrefsService } from '../core/prefs.service';
-import { NodeEditor, newId } from './node-editor';
+import { ViewState } from '../core/view-state';
+import { DrillList, DrillNode } from '../ui/drill-list';
+import { NodeForm } from '../ui/node-form';
+import { ConfirmService, Icon, newId } from '../ui/ui';
+import { addTime, timesHint, timesLabel } from './times-label';
 
 const clone = <T>(v: T): T => structuredClone(v);
+const focusName = () => setTimeout(() => (document.getElementById('nname') as HTMLInputElement | null)?.focus());
 
+/**
+ * Anagrafica dei prodotti base, con lo stesso schema delle parti: a sinistra la gerarchia,
+ * a destra l'editor dell'elemento aperto o scelto. Ogni elemento (prodotto base compreso) è
+ * vuoto, foglia (ha dei tempi) o categoria (ha dei figli). Le modifiche riguardano il prodotto
+ * base aperto e si salvano insieme.
+ */
 @Component({
   selector: 'lt-products',
-  imports: [FormsModule, TPipe, Icon, NodeEditor, ProductIconView],
+  imports: [TPipe, Icon, DrillList, NodeForm],
   template: `
     <div class="cols prod">
       <section class="panel">
         <div class="panel-head">
           <h2 class="grow">{{ 'products.title' | t }}</h2>
-          <button class="lt-btn primary" (click)="create()"><lt-icon name="add" />{{ 'common.new' | t }}</button>
-        </div>
-        <ul class="lt-list panel-body">
-          @for (p of data.products(); track p.id) {
-            <li>
-              <button [class.sel]="draft()?.id === p.id" (click)="select(p)">
-                <lt-product-icon [icon]="p.icon" [size]="28" /><span class="grow">{{ p.name }}</span>
-                <span class="muted small">{{ 'products.leaves' | t: leafCount(p) }}</span>
-              </button>
-            </li>
-          } @empty {
-            <li class="muted small">{{ 'common.none' | t }}</li>
+          @if (!trail().length && !selId()) {
+            <button class="lt-btn primary" (click)="newProduct()"><lt-icon name="add" />{{ 'common.new' | t }}</button>
           }
-        </ul>
+        </div>
+        <div class="panel-body col">
+          <lt-drill-list [nodes]="nodes()" [rootLabel]="'products.root' | t" [path]="state.productsPath()" (pathChange)="onPath($event)"
+                         [selectedId]="selId()" [tail]="selId() ? target()?.node?.name || '…' : null"
+                         [emptyText]="'common.none' | t" (pick)="pick($event.id)" />
+        </div>
       </section>
 
       <section class="panel">
-        @if (draft(); as d) {
-          <form class="edit" (ngSubmit)="save()">
-           <div class="panel-body stack pad">
-            <div class="lt-field">
-              <span class="lt-label">{{ 'products.icon' | t }}</span>
-              <div class="icons" role="radiogroup" [attr.aria-label]="'products.icon' | t">
-                @for (ic of icons; track ic.id) {
-                  <button type="button" role="radio" class="ic" [class.on]="(d.icon ?? 'other') === ic.id"
-                          [attr.aria-checked]="(d.icon ?? 'other') === ic.id" [title]="ic.label[prefs.lang()]" (click)="pickIcon(d, ic)">
-                    <lt-product-icon [icon]="ic.id" [size]="30" />
-                  </button>
-                }
-              </div>
-            </div>
-            <div class="row gap wrap">
-              <div class="lt-field grow" [class.invalid]="!d.name.trim()">
-                <label for="pname">{{ 'common.name' | t }}</label>
-                <input id="pname" name="name" class="lt-input" [(ngModel)]="d.name" required />
-              </div>
-              <div class="lt-field grow">
-                <label for="plevels">{{ 'products.levels' | t }}</label>
-                <input id="plevels" class="lt-input" [placeholder]="'products.levelsHint' | t"
-                       [value]="d.levels.join(', ')" (change)="setLevels(d, $any($event.target).value)" />
-              </div>
-            </div>
-            <div class="lt-field">
-              <label for="pdesc">{{ 'common.description' | t }}</label>
-              <textarea id="pdesc" name="description" class="lt-input" rows="2" [(ngModel)]="d.description"></textarea>
-            </div>
-            <div>
-              <div class="row gap">
-                <h2 class="grow">{{ 'products.tree' | t }}</h2>
-                <button class="lt-btn" type="button" (click)="addRoot(d)"><lt-icon name="create_new_folder" />{{ 'products.addRoot' | t }}</button>
-              </div>
-              <lt-node-editor [nodes]="d.children" [levels]="d.levels" />
-            </div>
-           </div>
-            <div class="panel-foot">
-              @if (d.id) {
-                <button class="lt-btn danger" type="button" (click)="remove(d)"><lt-icon name="delete" />{{ 'common.delete' | t }}</button>
-              }
-              <span class="grow"></span>
-              <button class="lt-btn" type="button" (click)="cancel()">{{ 'common.cancel' | t }}</button>
-              <button class="lt-btn primary" type="submit" [disabled]="busy()"><lt-icon name="save" />{{ 'common.save' | t }}</button>
-            </div>
-          </form>
-        } @else {
-         <div class="panel-body pad">
-          <h2>{{ 'products.startFrom' | t }}</h2>
-          <div class="gallery">
-            @for (ic of icons; track ic.id) {
-              <button type="button" class="tile" (click)="create(ic)">
-                <lt-product-icon [icon]="ic.id" [size]="56" />
-                <span>{{ ic.label[prefs.lang()] }}</span>
-              </button>
-            }
+        @if (target(); as t) {
+          <div class="panel-body pad">
+            <lt-node-form [node]="t.node" [withIcon]="!!t.product" [icon]="t.product?.icon" (iconChange)="setIcon($event)"
+                          [category]="t.category" [summary]="'products.folderInfo' | t: t.leafCount : t.folderCount"
+                          [leafText]="(t.product ? 'node.leafProduct' : 'node.leafVariant') | t" [canAddChild]="trail().length <= maxDepth"
+                          (changed)="changed()" (timesChange)="setTimes(t.node, $event)" (addChild)="addChild()" />
           </div>
-         </div>
+          <div class="panel-foot">
+            <button class="lt-btn danger" (click)="remove()"><lt-icon name="delete" />{{ 'common.delete' | t }}</button>
+            <span class="grow"></span>
+            @if (dirty()) {
+              <button class="lt-btn" (click)="cancel()">{{ 'common.cancel' | t }}</button>
+            }
+            @if (target(); as t) {
+              @if (t.category) {
+                <button class="lt-btn" [disabled]="trail().length > maxDepth" (click)="addChild()"><lt-icon name="add" />{{ 'node.addVariant' | t }}</button>
+              } @else if (t.node.times?.length) {
+                <button class="lt-btn" (click)="setTimes(t.node, addTime(t.node.times))"><lt-icon name="add" />{{ 'node.addTimeBtn' | t }}</button>
+              }
+            }
+            <button class="lt-btn primary" [disabled]="busy() || !dirty()" (click)="save()"><lt-icon name="save" />{{ 'common.save' | t }}</button>
+          </div>
+        } @else {
+          <div class="panel-body pad muted">{{ 'products.pick' | t }}</div>
         }
       </section>
     </div>
   `,
   styles: `
-    .prod { grid-template-columns: minmax(220px, 300px) 1fr; }
+    .prod { grid-template-columns: minmax(260px, 360px) 1fr; }
     .panel-head h2 { margin: 0; }
-    .edit { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+    .col { display: flex; flex-direction: column; }
+    .col lt-drill-list { flex: 1; }
     .pad { padding: 1rem; }
     @media (max-width: 760px) { .prod { grid-template-columns: 1fr; } }
-    .icons { display: flex; flex-wrap: wrap; gap: .25rem; }
-    .ic { padding: .3rem; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--text-muted); cursor: pointer; }
-    .ic:hover { background: var(--surface-2); color: var(--text); }
-    .ic.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-strong); }
-    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .75rem; }
-    .tile {
-      display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: 1rem .5rem;
-      border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.5); background: var(--surface);
-      color: var(--primary); font: inherit; cursor: pointer;
-    }
-    .tile span { color: var(--text); }
-    .tile:hover { border-color: var(--primary); background: var(--primary-soft); }
   `,
   host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductsPage {
   protected readonly data = inject(DataService);
+  protected readonly state = inject(ViewState);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(I18n);
-  protected readonly prefs = inject(PrefsService);
-  protected readonly icons = PRODUCT_ICONS;
+  protected readonly maxDepth = MAX_DEPTH;
 
+  /** Copia di lavoro del prodotto base in modifica. */
   protected readonly draft = signal<BaseProduct | null>(null);
-  protected readonly busy = signal(false);
   private original = '';
+  /** Elemento scelto (non aperto): una foglia del livello aperto o un prodotto base foglia. */
+  protected readonly selId = signal<string | null>(null);
+  protected readonly busy = signal(false);
+  /** Contatore per aggiornare la vista dopo modifiche in place del draft. */
+  private readonly rev = signal(0);
   /** Query param `id`: prodotto da aprire (es. arrivando dall'assemblaggio). */
   readonly id = input<string>();
 
@@ -136,65 +98,203 @@ export class ProductsPage {
     effect(() => {
       const id = this.id();
       untracked(() => {
-        const p = id ? this.data.products().find((x) => x.id === id) : undefined;
-        if (p) this.select(p);
+        const p = id ? this.data.productById().get(id) : undefined;
+        if (p) (isLeaf(p) ? this.pick(p.id) : this.onPath([p.id]));
+      });
+    });
+    // riapre il prodotto del percorso salvato; lo chiude se sparisce (es. dati di prova)
+    effect(() => {
+      const products = this.data.productById();
+      untracked(() => {
+        const d = this.draft();
+        const id = this.state.productsPath()[0];
+        if (d?.id && !products.has(d.id)) {
+          this.open(null);
+          this.state.productsPath.set([]);
+        } else if (!d && id) {
+          if (products.has(id)) this.open(products.get(id)!);
+          else this.state.productsPath.set([]);
+        }
       });
     });
   }
 
-  /** Conferma prima di uscire con modifiche non salvate (guardia di rotta). */
+  protected readonly dirty = computed(() => {
+    this.rev();
+    const d = this.draft();
+    return !!d && JSON.stringify(d) !== this.original;
+  });
+
+  protected changed() {
+    this.rev.update((n) => n + 1);
+  }
+
   async canLeave(): Promise<boolean> {
     return !this.dirty() || this.confirm.ask(this.i18n.t('common.unsaved'), 'common.discard');
   }
 
-  protected leafCount = (p: BaseProduct) => leaves(p).length;
-
-  private dirty() {
+  /** Gerarchia mostrata: i prodotti salvati, con quello in modifica preso dalla copia di lavoro. */
+  protected readonly nodes = computed<DrillNode[]>(() => {
+    this.rev();
+    this.data.labs();
     const d = this.draft();
-    return !!d && JSON.stringify(d) !== this.original;
-  }
+    const lab = (id?: string) => this.data.labName(id);
+    const incomplete = this.i18n.t('products.incomplete');
+    const node = (n: CategoryNode, productIcon?: string): DrillNode => {
+      const base = { id: n.id, name: n.name || '…', hint: n.description, productIcon };
+      if (isCategory(n)) return { ...base, folder: true, badge: String(countLeaves(n.children!)), children: n.children!.map((c) => node(c)) };
+      if (isLeaf(n)) {
+        const hint = [n.description, n.times!.length > 1 ? timesHint(n.times, lab) : ''].filter(Boolean).join(' · ');
+        return { ...base, icon: 'radio_button_unchecked', meta: timesLabel(n.times), hint };
+      }
+      return { ...base, folder: true, muted: true, icon: 'pending', hint: n.description || incomplete, children: [] };
+    };
+    return this.data.products().map((saved) => {
+      const p = d?.id === saved.id ? d : saved;
+      return node(p, p.icon ?? 'other');
+    });
+  });
 
-  private async edit(p: BaseProduct | null) {
-    if (this.dirty() && !(await this.confirm.ask(this.i18n.t('common.unsaved'), 'common.discard'))) return;
+  /** Percorso aperto nella copia di lavoro: [prodotto, nodi…] (solo elementi non foglia). */
+  protected readonly trail = computed<CategoryNode[]>(() => {
+    this.rev();
+    const d = this.draft();
+    const path = this.state.productsPath();
+    if (!d || path[0] !== d.id || isLeaf(d)) return [];
+    const out: CategoryNode[] = [d];
+    let list = d.children;
+    for (const id of path.slice(1)) {
+      const n = list.find((x) => x.id === id && !isLeaf(x));
+      if (!n) break;
+      out.push(n);
+      list = n.children ?? [];
+    }
+    return out;
+  });
+
+  /** Elemento in modifica: quello scelto, altrimenti l'ultimo aperto. */
+  protected readonly target = computed(() => {
+    const d = this.draft();
+    if (!d) return null;
+    const trail = this.trail();
+    let node: CategoryNode | null = null;
+    let depth = 0;
+    if (!trail.length) node = this.selId() === d.id ? d : null;
+    else {
+      const folder = trail[trail.length - 1];
+      const sel = (folder.children ?? []).find((n) => n.id === this.selId());
+      node = sel ?? folder;
+      depth = sel ? trail.length : trail.length - 1;
+    }
+    if (!node) return null;
+    const children = node.children ?? [];
+    return {
+      node,
+      product: node === d ? d : null,
+      category: isCategory(node),
+      placeholder: depth ? (d.levels[depth - 1] ?? '') : '',
+      leafCount: countLeaves(children),
+      folderCount: children.filter(isCategory).length,
+    };
+  });
+
+  private open(p: BaseProduct | null) {
     this.draft.set(p ? clone(p) : null);
     this.original = p ? JSON.stringify(p) : '';
+    this.selId.set(null);
+    this.changed();
   }
 
-  protected select(p: BaseProduct) {
-    if (p.id !== this.draft()?.id) this.edit(p);
+  /** Cambia il prodotto in modifica (con conferma se ci sono modifiche). */
+  private async switchTo(id: string | null): Promise<boolean> {
+    if ((this.draft()?.id ?? null) === id) return true;
+    if (!(await this.canLeave())) return false;
+    this.open(id ? (this.data.productById().get(id) ?? null) : null);
+    return true;
   }
 
-  protected create(icon?: ProductIcon) {
-    this.edit({
-      id: '',
-      name: icon && icon.id !== 'other' ? icon.label[this.prefs.lang()] : '',
-      icon: icon?.id,
-      levels: [],
-      children: [{ id: newId(), name: '', baseTime: 0 }],
-    });
+  protected async onPath(path: string[]) {
+    if (!(await this.switchTo(path.length ? path[0] : (this.draft()?.id ?? null)))) {
+      this.state.productsPath.set([...this.state.productsPath()]);
+      return;
+    }
+    this.state.productsPath.set(path);
+    this.selId.set(null);
   }
 
-  /** Sceglie l'icona; se il nome è vuoto o è ancora quello di un'altra categoria, lo sostituisce. */
-  protected pickIcon(d: BaseProduct, icon: ProductIcon) {
-    const current = PRODUCT_ICONS.find((i) => i.id === (d.icon ?? 'other'));
-    const untouched = !d.name.trim() || (current && Object.values(current.label).includes(d.name.trim()));
-    d.icon = icon.id;
-    if (untouched && icon.id !== 'other') d.name = icon.label[this.prefs.lang()];
+  /** Clic su una foglia: nel livello aperto o, alla radice, un prodotto base foglia. */
+  protected async pick(id: string) {
+    if (!this.state.productsPath().length) {
+      if (!(await this.switchTo(id))) return;
+    }
+    this.selId.set(id);
+  }
+
+  protected async newProduct() {
+    if (!(await this.canLeave())) return;
+    const saved = await this.data.saveProduct({ id: '', name: this.i18n.t('products.newName'), icon: 'none', levels: [], children: [] });
+    if (!saved) return;
+    this.open(saved);
+    this.state.productsPath.set([saved.id]);
+    setTimeout(() => (document.getElementById('nname') as HTMLInputElement | null)?.select());
+  }
+
+  /** Aggiunge un elemento vuoto dentro quello aperto e lo apre. */
+  protected addChild() {
+    const trail = this.trail();
+    const parent = trail[trail.length - 1];
+    if (!parent || isLeaf(parent)) return;
+    const node: CategoryNode = { id: newId(), name: '' };
+    parent.children = [...(parent.children ?? []), node];
+    this.state.productsPath.set([...trail.map((n) => n.id), node.id]);
+    this.selId.set(null);
+    this.changed();
+    focusName();
+  }
+
+  /**
+   * Tempi cambiati: l'elemento può passare da vuoto a foglia o viceversa. La foglia si sceglie
+   * dal livello superiore, l'elemento vuoto si apre (per potergli aggiungere dei figli).
+   */
+  protected setTimes(node: CategoryNode, times: LabTime[]) {
+    const wasLeaf = isLeaf(node);
+    if (times.length) node.times = times;
+    else delete node.times;
+    const d = this.draft()!;
+    if (!wasLeaf && isLeaf(node)) {
+      const path = this.state.productsPath();
+      const i = path.indexOf(node.id);
+      this.state.productsPath.set(i >= 0 ? path.slice(0, i) : path);
+      this.selId.set(node.id);
+    } else if (wasLeaf && !isLeaf(node)) {
+      const ids = node === d ? [d.id] : [d.id, ...(findPath(d, node.id) ?? []).map((n) => n.id)];
+      this.state.productsPath.set(ids);
+      this.selId.set(null);
+    }
+    this.changed();
+  }
+
+  protected readonly addTime = addTime;
+
+  protected setIcon(icon: string | undefined) {
+    const d = this.draft();
+    if (!d) return;
+    d.icon = icon;
+    this.changed();
   }
 
   protected cancel() {
-    const id = this.draft()?.id;
-    const saved = id ? this.data.products().find((p) => p.id === id) : undefined;
-    this.draft.set(saved ? clone(saved) : null);
-    this.original = saved ? JSON.stringify(saved) : '';
-  }
-
-  protected setLevels(d: BaseProduct, text: string) {
-    d.levels = text.split(',').map((s) => s.trim()).filter(Boolean);
-  }
-
-  protected addRoot(d: BaseProduct) {
-    d.children = [...d.children, { id: newId(), name: '', baseTime: 0 }];
+    const saved = this.data.productById().get(this.draft()?.id ?? '');
+    const sel = this.selId();
+    this.open(saved ?? null);
+    if (!saved) this.state.productsPath.set([]);
+    else {
+      // resta sugli elementi che esistono ancora nella versione salvata
+      const path = this.state.productsPath();
+      const keep = path.filter((id, i) => i === 0 || !!findPath(saved, id));
+      this.state.productsPath.set(isLeaf(saved) ? [] : keep);
+      this.selId.set(sel && findPath(saved, sel) ? sel : null);
+    }
   }
 
   protected async save() {
@@ -204,16 +304,38 @@ export class ProductsPage {
     const saved = await this.data.saveProduct(d);
     this.busy.set(false);
     if (saved) {
-      this.draft.set(clone(saved));
-      this.original = JSON.stringify(saved);
+      const sel = this.selId();
+      this.open(saved);
+      this.selId.set(sel);
     }
   }
 
-  protected async remove(d: BaseProduct) {
-    if (!(await this.confirm.ask(this.i18n.t('common.confirmDelete', d.name)))) return;
-    if (await this.data.deleteProduct(d)) {
-      this.draft.set(null);
-      this.original = '';
+  protected async remove() {
+    const t = this.target();
+    const d = this.draft();
+    if (!t || !d) return;
+    if (!(await this.confirm.ask(this.i18n.t('common.confirmDelete', t.node.name || '…')))) return;
+    if (t.product) {
+      if (await this.data.deleteProduct(d)) {
+        this.open(null);
+        this.state.productsPath.set([]);
+      }
+      return;
     }
+    const id = t.node.id;
+    const copy = clone(d);
+    const path = findPath(copy, id) ?? [];
+    const parent: CategoryNode = path.length > 1 ? path[path.length - 2] : copy;
+    parent.children = parent.children!.filter((n) => n.id !== id);
+    if (parent !== copy && !parent.children.length) delete parent.children;
+    const saved = await this.data.saveProduct(copy);
+    if (!saved) return;
+    const open = this.state.productsPath();
+    this.open(saved);
+    this.state.productsPath.set(open.includes(id) ? open.slice(0, open.indexOf(id)) : [...open]);
   }
+}
+
+function countLeaves(nodes: CategoryNode[]): number {
+  return nodes.reduce((n, c) => n + (isLeaf(c) ? 1 : countLeaves(c.children ?? [])), 0);
 }

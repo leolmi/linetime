@@ -8,24 +8,33 @@ import {
   computeTimes,
   demoCatalog,
   FinishedProduct,
+  Lab,
   PartCategory,
+  saveLabs,
   savePartCategories,
+  savePartNode,
+  PartNodeInput,
   searchFinished,
   TimeBreakdown,
 } from '@linetime/shared';
 import { CatalogStore } from './catalog.store';
 import { I18n } from './i18n';
+import { PrefsService } from './prefs.service';
+import { PRODUCT_ICONS } from '../ui/product-icons.data';
 
 /** Stato condiviso (dati piccoli: si carica tutto e si tiene in memoria). */
 @Injectable({ providedIn: 'root' })
 export class DataService {
   private readonly store = inject(CatalogStore);
   private readonly i18n = inject(I18n);
+  private readonly prefs = inject(PrefsService);
 
   readonly products = signal<BaseProduct[]>([]);
   /** Le parti (nel modello "accessori"). */
   readonly accessories = signal<Accessory[]>([]);
   readonly partCategories = signal<PartCategory[]>([]);
+  readonly labs = signal<Lab[]>([]);
+  readonly labById = computed(() => new Map(this.labs().map((l) => [l.id, l])));
   readonly finished = signal<FinishedProduct[]>([]);
   readonly loaded = signal(false);
   readonly message = signal<{ text: string; error: boolean } | null>(null);
@@ -36,12 +45,25 @@ export class DataService {
     products: this.products(),
     accessories: this.accessories(),
     partCategories: this.partCategories(),
+    labs: this.labs(),
     finished: this.finished(),
   }));
 
   async load() {
     this.apply(await this.store.load());
+    // al primo avvio i prodotti base partono dall'elenco delle categorie note (poi modificabile)
+    if (this.store.fresh) await this.update((c) => ({ ...c, products: this.baseTypes() }));
     this.loaded.set(true);
+  }
+
+  private baseTypes(): BaseProduct[] {
+    return PRODUCT_ICONS.filter((ic) => ic.id !== 'other' && ic.id !== 'none').map((ic) => ({
+      id: crypto.randomUUID(),
+      name: ic.label[this.prefs.lang()],
+      icon: ic.id,
+      levels: [],
+      children: [],
+    }));
   }
 
   /** Tempi di un PF, o null se i dati collegati non sono coerenti. */
@@ -86,6 +108,23 @@ export class DataService {
     return this.update((c) => savePartCategories(c, categories));
   }
 
+  /** Salva un elemento dell'albero delle parti (categoria o parte, secondo i tempi). */
+  async savePartNode(node: PartNodeInput): Promise<boolean> {
+    const ok = await this.update((c) => savePartNode(c, node));
+    if (ok) this.notify(this.i18n.t('common.saved'));
+    return ok;
+  }
+
+  /** Salva l'elenco dei laboratori. */
+  async saveLabs(labs: Lab[]): Promise<boolean> {
+    return this.update((c) => saveLabs(c, labs));
+  }
+
+  /** Nome del laboratorio (vuoto se non indicato o sconosciuto). */
+  labName(id: string | undefined): string {
+    return (id && this.labById().get(id)?.name) || '';
+  }
+
   /** Sostituisce tutti i dati con il catalogo di prova. */
   async loadDemo() {
     if (await this.update(() => demoCatalog())) this.notify(this.i18n.t('common.saved'));
@@ -105,6 +144,7 @@ export class DataService {
     this.products.set(c.products);
     this.accessories.set(c.accessories);
     this.partCategories.set(c.partCategories ?? []);
+    this.labs.set(c.labs ?? []);
     this.finished.set(c.finished);
   }
 

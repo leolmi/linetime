@@ -56,9 +56,14 @@ export class HomePage {
 
   protected readonly isOpen = (id: string) => this.state.cards().includes(id);
 
-  /** Apre la scheda in cima (se era già aperta la riporta in cima). */
-  protected open(fp: FinishedProduct) {
-    this.state.cards.update((ids) => [fp.id, ...ids.filter((id) => id !== fp.id)].slice(0, MAX_CARDS));
+  /**
+   * Clic semplice: mostra solo quella scheda. Con Ctrl: la aggiunge in cima
+   * (o la chiude se era già aperta), fino a MAX_CARDS schede.
+   */
+  protected open({ fp, add }: { fp: FinishedProduct; add: boolean }) {
+    if (!add) this.state.cards.set([fp.id]);
+    else if (this.isOpen(fp.id)) this.close(fp.id);
+    else this.state.cards.update((ids) => [fp.id, ...ids].slice(0, MAX_CARDS));
   }
 
   protected close(id: string) {

@@ -23,7 +23,7 @@ describe('App', () => {
   it('salva il catalogo in locale e lo rilegge', async () => {
     const data = TestBed.inject(DataService);
     await data.load();
-    const saved = await data.saveAccessory({ id: '', name: 'Cuscino', duration: 60, targets: [] });
+    const saved = await data.saveAccessory({ id: '', name: 'Cuscino', times: [{ time: 60 }], targets: [] });
     expect(saved?.id).toBeTruthy();
     const again = new LocalCatalogStore();
     expect((await again.load()).accessories.map((a) => a.name)).toEqual(['Cuscino']);

@@ -26,6 +26,7 @@ export const appRoutes: Route[] = [
           { path: '', pathMatch: 'full', redirectTo: 'products' },
           { path: 'products', canDeactivate: [unsaved], loadComponent: () => import('./pages/products').then((m) => m.ProductsPage) },
           { path: 'parts', canDeactivate: [unsaved], loadComponent: () => import('./pages/parts').then((m) => m.PartsPage) },
+          { path: 'labs', loadComponent: () => import('./pages/labs').then((m) => m.LabsPage) },
         ],
       },
     ],

@@ -3,15 +3,20 @@ import {
   BaseProduct,
   CategoryNode,
   FinishedProduct,
+  LabTime,
   Seconds,
   TimeBreakdown,
 } from './model';
 
-/** Percorso di nodi dalla radice (esclusa) alla foglia indicata, o null se non trovata. */
+/**
+ * Percorso di nodi dalla radice (esclusa) al nodo indicato, o null se non trovato.
+ * Il prodotto base stesso ha percorso vuoto.
+ */
 export function findPath(
   product: BaseProduct,
   nodeId: string,
 ): CategoryNode[] | null {
+  if (nodeId === product.id) return [];
   const visit = (nodes: CategoryNode[], trail: CategoryNode[]): CategoryNode[] | null => {
     for (const node of nodes) {
       const next = [...trail, node];
@@ -24,17 +29,40 @@ export function findPath(
   return visit(product.children, []);
 }
 
-export function isLeaf(node: CategoryNode): boolean {
-  return !node.children?.length;
+/** Il nodo indicato (o il prodotto base stesso), se esiste. */
+export function nodeAt(product: BaseProduct, nodeId: string): CategoryNode | null {
+  const path = findPath(product, nodeId);
+  return !path ? null : path.length ? path[path.length - 1] : product;
 }
 
-/** Tutte le foglie di un prodotto base. */
+/** Categoria: ha almeno un figlio. */
+export function isCategory(node: CategoryNode): boolean {
+  return !!node.children?.length;
+}
+
+/** Foglia: ha almeno un tempo (e nessun figlio). */
+export function isLeaf(node: CategoryNode): boolean {
+  return !isCategory(node) && !!node.times?.length;
+}
+
+/** Vuoto: né tempi né figli, ancora da decidere. */
+export function isEmptyNode(node: CategoryNode): boolean {
+  return !isCategory(node) && !node.times?.length;
+}
+
+/** Tutte le foglie di un prodotto base (il prodotto stesso, se è una foglia). */
 export function leaves(product: BaseProduct): CategoryNode[] {
+  if (isLeaf(product)) return [product];
   const out: CategoryNode[] = [];
   const visit = (nodes: CategoryNode[]) =>
     nodes.forEach((n) => (isLeaf(n) ? out.push(n) : visit(n.children ?? [])));
   visit(product.children);
   return out;
+}
+
+/** Il tempo per il laboratorio scelto; senza scelta (o scelta non valida) il primo. */
+export function pickTime(times: LabTime[] | undefined, labId?: string): LabTime | undefined {
+  return times?.find((t) => labId && t.labId === labId) ?? times?.[0];
 }
 
 /** True se l'accessorio è generico o mirato al prodotto o a un nodo del percorso della foglia. */
@@ -48,7 +76,7 @@ export function isApplicable(
   return accessory.targets.some((t) => ids.has(t));
 }
 
-/** Calcola i tempi di un prodotto finito: base della foglia + somma degli accessori. */
+/** Calcola i tempi di un prodotto finito: base della foglia + somma delle parti, per i laboratori scelti. */
 export function computeTimes(
   fp: FinishedProduct,
   product: BaseProduct,
@@ -56,25 +84,88 @@ export function computeTimes(
 ): TimeBreakdown {
   const path = findPath(product, fp.leafId);
   if (!path) throw new Error(`Foglia ${fp.leafId} non trovata in ${product.id}`);
-  const leaf = path[path.length - 1];
+  const leaf = path.length ? path[path.length - 1] : product;
   const byId = new Map(accessories.map((a) => [a.id, a]));
   const items = fp.accessories.map((use) => {
     const acc = byId.get(use.accessoryId);
     if (!acc) throw new Error(`Accessorio ${use.accessoryId} non trovato`);
+    const t = pickTime(acc.times, use.labId);
+    const unit = t?.time ?? 0;
     return {
       accessoryId: acc.id,
       name: acc.name,
       quantity: use.quantity,
-      unit: acc.duration,
-      duration: acc.duration * use.quantity,
+      ...(t?.labId ? { labId: t.labId } : {}),
+      unit,
+      duration: unit * use.quantity,
     };
   });
-  const base = leaf.baseTime ?? 0;
+  const baseTime = pickTime(leaf.times, fp.baseLabId);
+  const base = baseTime?.time ?? 0;
+  const labs = new Set([baseTime?.labId, ...items.map((i) => i.labId)].filter(Boolean));
   return {
     path: [product.name, ...path.map((n) => n.name)],
     base,
+    ...(baseTime?.labId ? { baseLabId: baseTime.labId } : {}),
     items,
     total: items.reduce((sum, i) => sum + i.duration, base),
+    labs: labs.size,
+  };
+}
+
+/** Criterio per scegliere i laboratori di tutte le righe in un colpo. */
+export type LabStrategy = 'time' | 'labs';
+
+/**
+ * Sceglie il laboratorio di ogni riga (base e parti) con più tempi:
+ * `time` = tempo minore riga per riga; `labs` = meno laboratori diversi possibile
+ * e, a parità, tempo minore. Le righe con un solo tempo restano senza scelta.
+ */
+export function chooseLabs(
+  fp: FinishedProduct,
+  product: BaseProduct,
+  accessories: Accessory[],
+  strategy: LabStrategy,
+): FinishedProduct {
+  const leaf = nodeAt(product, fp.leafId);
+  if (!leaf) return fp;
+  const byId = new Map(accessories.map((a) => [a.id, a]));
+  const rows: LabTime[][] = [leaf.times ?? [], ...fp.accessories.map((u) => byId.get(u.accessoryId)?.times ?? [])];
+  const qty = [1, ...fp.accessories.map((u) => u.quantity)];
+
+  // miglior tempo di ogni riga tra i laboratori ammessi (null = tutti)
+  const pick = (row: LabTime[], allowed: Set<string> | null) => {
+    const ok = row.filter((t) => !allowed || !t.labId || allowed.has(t.labId));
+    return ok.reduce<LabTime | undefined>((best, t) => (!best || t.time < best.time ? t : best), undefined);
+  };
+  const solve = (allowed: Set<string> | null) => {
+    const chosen = rows.map((r) => pick(r, allowed));
+    if (chosen.some((c, i) => !c && rows[i].length)) return null;
+    return { chosen, total: chosen.reduce((s, c, i) => s + (c?.time ?? 0) * qty[i], 0) };
+  };
+
+  let best = solve(null);
+  const all = [...new Set(rows.flat().map((t) => t.labId).filter((l): l is string => !!l))];
+  if (strategy === 'labs' && all.length <= 16) {
+    let bestSize = Infinity;
+    for (let mask = 1; mask < 1 << all.length; mask++) {
+      const set = new Set(all.filter((_, i) => mask & (1 << i)));
+      if (set.size > bestSize) continue;
+      const s = solve(set);
+      if (!s) continue;
+      const used = new Set(s.chosen.map((c) => c?.labId).filter(Boolean)).size;
+      if (used < bestSize || (used === bestSize && best && s.total < best.total)) {
+        bestSize = used;
+        best = s;
+      }
+    }
+  }
+  if (!best) return fp;
+  const lab = (i: number) => (rows[i].length > 1 ? best!.chosen[i]?.labId : undefined);
+  return {
+    ...fp,
+    baseLabId: lab(0),
+    accessories: fp.accessories.map((u, i) => ({ ...u, labId: lab(i + 1) })),
   };
 }
 

@@ -14,6 +14,7 @@ import { Icon } from '../ui/ui';
         <nav class="tabs">
           <a routerLink="products" routerLinkActive="on"><lt-icon name="category" [size]="18" />{{ 'reg.products' | t }}</a>
           <a routerLink="parts" routerLinkActive="on"><lt-icon name="extension" [size]="18" />{{ 'reg.parts' | t }}</a>
+          <a routerLink="labs" routerLinkActive="on"><lt-icon name="factory" [size]="18" />{{ 'reg.labs' | t }}</a>
         </nav>
       </div>
       <div class="body"><router-outlet /></div>

@@ -16,6 +16,8 @@ import { formatDuration, parseDuration } from '@linetime/shared';
 import { PrefsService } from '../core/prefs.service';
 import { TKey, TPipe } from '../core/i18n';
 
+export const newId = () => crypto.randomUUID();
+
 /** Icona Material Symbols: `<lt-icon name="edit" />`. */
 @Component({
   selector: 'lt-icon',

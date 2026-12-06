@@ -27,7 +27,7 @@ import { DurPipe, Icon } from './ui';
     <ul class="panel-body lt-list">
       @for (r of rows(); track r.fp.id) {
         <li>
-          <button [class.sel]="isSelected()(r.fp.id)" (click)="picked.emit(r.fp)">
+          <button [class.sel]="isSelected()(r.fp.id)" (click)="picked.emit({ fp: r.fp, add: $event.ctrlKey || $event.metaKey })">
             <lt-product-icon [icon]="data.productById().get(r.fp.productId)?.icon" [size]="30" class="pi" />
             <span class="grow txt">
               <span class="name">{{ r.fp.name }}</span>
@@ -59,7 +59,8 @@ export class FinishedList {
   protected readonly data = inject(DataService);
   readonly query = model('');
   readonly isSelected = input<(id: string) => boolean>(() => false);
-  readonly picked = output<FinishedProduct>();
+  /** Prodotto cliccato; `add` = clic con Ctrl (selezione multipla). */
+  readonly picked = output<{ fp: FinishedProduct; add: boolean }>();
 
   protected readonly rows = computed(() =>
     this.data.search(this.query()).map((fp) => {

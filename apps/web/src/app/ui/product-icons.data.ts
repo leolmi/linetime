@@ -87,10 +87,16 @@ export const PRODUCT_ICONS: ProductIcon[] = [
     label: { it: 'Altro', en: 'Other' },
     svg: `<path d="M34 8h20v20L30 52 10 32z"/><circle cx="45" cy="17" r="3"/>`,
   },
+  {
+    id: 'none',
+    label: { it: 'Nessuna icona adatta', en: 'No suitable icon' },
+    svg: `<rect x="10" y="10" width="44" height="44" rx="8" stroke-dasharray="5 5"/>
+      <path d="M26 26a6 6 0 1 1 8 5.6c-1.4.6-2 1.6-2 3V37"/>${dot(32, 44, 2)}`,
+  },
 ];
 
 const byId = new Map(PRODUCT_ICONS.map((i) => [i.id, i]));
-export const productIcon = (id?: string): ProductIcon => byId.get(id ?? '') ?? PRODUCT_ICONS[PRODUCT_ICONS.length - 1];
+export const productIcon = (id?: string): ProductIcon => byId.get(id ?? '') ?? byId.get('other')!;
 
 /** SVG completo per un contenuto di icona. */
 export const wrapSvg = (inner: string) =>

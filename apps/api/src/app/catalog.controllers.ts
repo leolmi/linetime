@@ -16,8 +16,11 @@ import {
   Accessory,
   allNodes,
   BaseProduct,
+  cleanAccessory,
+  cleanFinished,
+  cleanProduct,
   FinishedProduct,
-  isLeaf,
+  leaves,
   validateAccessory,
   validateFinishedProduct,
   validateProduct,
@@ -31,31 +34,6 @@ function check(errors: string[]) {
 function found<T>(value: T | null): T {
   if (!value) throw new NotFoundException();
   return value;
-}
-
-/** Tiene solo i campi noti di un nodo, ricorsivamente. */
-function cleanNodes(nodes: unknown): BaseProduct['children'] {
-  if (!Array.isArray(nodes)) return [];
-  return nodes.map((n) => {
-    const children = cleanNodes(n?.children);
-    return {
-      id: n?.id,
-      name: typeof n?.name === 'string' ? n.name.trim() : n?.name,
-      ...(n?.description ? { description: String(n.description) } : {}),
-      ...(children.length ? { children } : { baseTime: n?.baseTime }),
-    };
-  });
-}
-
-function cleanProduct(body: Partial<BaseProduct>, id: string): BaseProduct {
-  return {
-    id,
-    name: typeof body?.name === 'string' ? body.name.trim() : '',
-    description: body?.description ? String(body.description) : undefined,
-    levels: Array.isArray(body?.levels) ? body.levels.map(String) : [],
-    icon: typeof body?.icon === 'string' && /^[a-z-]{1,30}$/.test(body.icon) ? body.icon : undefined,
-    children: cleanNodes(body?.children),
-  };
 }
 
 @Controller('products')
@@ -87,7 +65,7 @@ export class ProductsController {
     const product = cleanProduct(body, id);
     check(validateProduct(product));
     // I prodotti finiti devono continuare a puntare a foglie esistenti.
-    const leafIds = allNodes(product).filter(isLeaf).map((n) => n.id);
+    const leafIds = leaves(product).map((n) => n.id);
     const broken = await this.db.finished.find({ productId: id, leafId: { $nin: leafIds } }, { name: 1 }).lean();
     if (broken.length) throw new ConflictException({ message: 'in-use', items: broken.map((b) => b.name) });
     await this.db.products.replaceOne({ _id: id }, toDoc(product));
@@ -107,16 +85,6 @@ export class ProductsController {
     const ids = [id, ...allNodes(old).map((n) => n.id)];
     await this.db.accessories.updateMany({}, { $pull: { targets: { $in: ids } } });
   }
-}
-
-function cleanAccessory(body: Partial<Accessory>, id: string): Accessory {
-  return {
-    id,
-    name: typeof body?.name === 'string' ? body.name.trim() : '',
-    description: body?.description ? String(body.description) : undefined,
-    duration: Number(body?.duration),
-    targets: Array.isArray(body?.targets) ? [...new Set(body.targets)] : [],
-  };
 }
 
 @Controller('accessories')
@@ -154,20 +122,6 @@ export class AccessoriesController {
     const res = await this.db.accessories.deleteOne({ _id: id });
     if (!res.deletedCount) throw new NotFoundException();
   }
-}
-
-function cleanFinished(body: Partial<FinishedProduct>, id: string): FinishedProduct {
-  return {
-    id,
-    name: typeof body?.name === 'string' ? body.name.trim() : '',
-    code: body?.code ? String(body.code).trim() : undefined,
-    notes: body?.notes ? String(body.notes) : undefined,
-    productId: String(body?.productId ?? ''),
-    leafId: String(body?.leafId ?? ''),
-    accessories: Array.isArray(body?.accessories)
-      ? body.accessories.map((a) => ({ accessoryId: String(a?.accessoryId), quantity: Number(a?.quantity) }))
-      : [],
-  };
 }
 
 @Controller('finished-products')

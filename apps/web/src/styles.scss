@@ -13,6 +13,20 @@
   --danger: #c93a3a;
   --danger-soft: #fbe3e3;
   --ok: #23845a;
+  /* Superfici senza bordi: le aree si distinguono per colore di sfondo (tinta unita) */
+  --g-bg: #eaedf2;
+  --g-surface: #fbfcfd;
+  --g-head: #edf0f6;
+  --g-side: #dee4ee;
+  --g-field: #ebeef2;
+  --g-field-focus: #e2ebfc;
+  --g-btn: #eaeef3;
+  --g-btn-hover: #e0e4ec;
+  --g-primary: #3a73d9;
+  --g-soft: #dce8fc;
+  --g-danger: #fae2e2;
+  --g-row: rgb(0 0 0 / 5%);
+  --g-row-alt: rgb(0 0 0 / 2.2%);
   --radius: 6px;
   --shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 4px 16px rgb(0 0 0 / 6%);
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -34,6 +48,19 @@
   --danger: #ef7b7b;
   --danger-soft: #4a2426;
   --ok: #5cc795;
+  --g-bg: #12161c;
+  --g-surface: #1e222c;
+  --g-head: #262b36;
+  --g-side: #181c24;
+  --g-field: #161a21;
+  --g-field-focus: #1c273c;
+  --g-btn: #2b303c;
+  --g-btn-hover: #333a48;
+  --g-primary: #6a9bf4;
+  --g-soft: #263858;
+  --g-danger: #4d2628;
+  --g-row: rgb(255 255 255 / 5%);
+  --g-row-alt: rgb(255 255 255 / 2.2%);
   --shadow: 0 1px 3px rgb(0 0 0 / 40%), 0 4px 16px rgb(0 0 0 / 30%);
   color-scheme: dark;
 }
@@ -56,7 +83,7 @@ body {
   height: 100%;
 }
 body {
-  background: var(--bg);
+  background: var(--g-bg);
   color: var(--text);
   font: 15px/1.45 var(--font);
 }
@@ -132,8 +159,7 @@ a {
 
 /* Contenitori */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--g-surface);
   border-radius: calc(var(--radius) * 1.5);
   box-shadow: var(--shadow);
   padding: 1rem;
@@ -173,10 +199,10 @@ a {
   cursor: pointer;
 }
 .lt-list > li > :hover {
-  background: var(--surface-2);
+  background: var(--g-head);
 }
 .lt-list > li > .sel {
-  background: var(--primary-soft);
+  background: var(--g-soft);
   color: var(--primary-strong);
 }
 
@@ -186,9 +212,9 @@ a {
   align-items: center;
   gap: 0.35rem;
   padding: 0.4rem 0.8rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--g-btn);
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -196,34 +222,32 @@ a {
   text-decoration: none;
 }
 .lt-btn:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--g-btn-hover);
 }
 .lt-btn:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .lt-btn.primary {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: var(--g-primary);
   color: var(--primary-contrast);
 }
 .lt-btn.primary:hover:not(:disabled) {
   filter: brightness(1.08);
-  background: var(--primary);
+  background: var(--g-primary);
 }
 .lt-btn.danger {
   color: var(--danger);
 }
 .lt-btn.danger:hover:not(:disabled) {
-  background: var(--danger-soft);
+  background: var(--g-danger);
 }
 .lt-btn.icon {
   padding: 0.3rem;
-  border-color: transparent;
   background: none;
 }
 .lt-btn.icon:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--g-btn-hover);
 }
 
 /* Campi */
@@ -241,22 +265,29 @@ a {
 .lt-select,
 textarea.lt-input {
   padding: 0.4rem 0.55rem;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--g-field);
   color: var(--text);
   font: inherit;
   min-width: 0;
 }
 .lt-input:focus,
-.lt-select:focus,
+.lt-select:focus {
+  outline: 0;
+  background: var(--g-field-focus);
+}
 .lt-btn:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
+.lt-select option {
+  background: var(--surface);
+  color: var(--text);
+}
 .lt-input.invalid,
 .invalid .lt-input {
-  border-color: var(--danger);
+  background: var(--g-danger);
 }
 .lt-check {
   display: inline-flex;
@@ -278,8 +309,13 @@ textarea.lt-input {
 .lt-table th,
 .lt-table td {
   padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--border);
   text-align: left;
+}
+.lt-table tbody tr {
+  background: var(--g-row-alt);
+}
+.lt-table tbody tr:nth-child(odd) {
+  background: var(--g-row);
 }
 .lt-table th {
   font-size: 0.8rem;
@@ -290,15 +326,15 @@ textarea.lt-input {
   text-align: right;
 }
 .lt-table tfoot td {
-  font-weight: 600;
-  border-bottom: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }
 
 /* Dialogo */
 .lt-dialog {
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: calc(var(--radius) * 1.5);
-  background: var(--surface);
+  background: var(--g-surface);
   color: var(--text);
   box-shadow: var(--shadow);
   padding: 1.25rem;
@@ -314,8 +350,7 @@ textarea.lt-input {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--g-surface);
   border-radius: calc(var(--radius) * 1.5);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -328,11 +363,9 @@ textarea.lt-input {
   padding: 0.6rem 0.75rem;
   flex: none;
 }
-.panel-head {
-  border-bottom: 1px solid var(--border);
-}
+.panel-head,
 .panel-foot {
-  border-top: 1px solid var(--border);
+  background: var(--g-head);
 }
 .panel-body {
   flex: 1;
@@ -353,7 +386,9 @@ textarea.lt-input {
 }
 .tabs {
   display: inline-flex;
-  border: 1px solid var(--border);
+  gap: 2px;
+  padding: 2px;
+  background: var(--g-field);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -364,7 +399,8 @@ textarea.lt-input {
   gap: 0.35rem;
   padding: 0.35rem 0.8rem;
   border: 0;
-  background: var(--surface);
+  border-radius: calc(var(--radius) - 2px);
+  background: none;
   color: var(--text-muted);
   font: inherit;
   text-decoration: none;
@@ -374,11 +410,11 @@ textarea.lt-input {
   flex: 1;
   justify-content: center;
 }
-.tabs > * + * {
-  border-left: 1px solid var(--border);
+.tabs > :hover:not(.on):not(:disabled) {
+  background: var(--g-btn-hover);
 }
 .tabs > .on {
-  background: var(--primary-soft);
+  background: var(--g-soft);
   color: var(--primary-strong);
 }
 .tabs > :disabled {
