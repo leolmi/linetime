@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
+  "applicationId": "it.leolmi.linetime",
+  "version": "0.1.0",
+  "applicationName": "linetime",
+  "description": "linetime - tempi di produzione",
+  "author": "Leonardo Olmi",
+  "defaultMode": "window",
+  "port": 0,
+  "documentRoot": "/dist/apps/web/browser/",
+  "url": "/",
+  "enableServer": true,
+  "enableNativeAPI": true,
+  "tokenSecurity": "none",  "logging": {
+    "enabled": true,
+    "writeToLogFile": true
+  },
+  "nativeAllowList": ["app.exit", "os.*", "filesystem.*", "events.*"],
+  "modes": {
+    "window": {
+      "title": "linetime",
+      "width": 1200,
+      "height": 800,
+      "minWidth": 700,
+      "minHeight": 500,
+      "center": true,
+      "enableInspector": false,
+      "openInspectorOnStartup": false,
+      "exitProcessOnClose": true,
+      "injectGlobals": true
+    }
+  },
+  "cli": {
+    "binaryName": "linetime",
+    "resourcesPath": "/dist/apps/web/browser/",
+    "extensionsPath": "/extensions/",
+    "distributionPath": "/dist/desktop",
+    "frontendLibrary": {
+      "patchFile": "/apps/web/src/index.html",
+      "devUrl": "http://localhost:4200",
+      "projectPath": "/",
+      "devCommand": "npx nx serve web",
+      "buildCommand": "npx nx build web",
+      "waitTimeout": 180000
+    },
+    "binaryVersion": "6.10.0"
+  }
+}
