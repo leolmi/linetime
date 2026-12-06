@@ -22,7 +22,7 @@ import { TimesTable } from './times-table';
         <span class="lt-label">{{ 'time.total' | t }}</span>
         <span class="mono">{{ times()?.total | dur }}</span>
       </div>
-      <button class="lt-btn icon" (click)="closed.emit()" [title]="'common.close' | t"><lt-icon name="close" /></button>
+      <button class="lt-btn icon no-print" (click)="closed.emit()" [title]="'common.close' | t"><lt-icon name="close" /></button>
     </header>
     @if (fp().notes) {
       <p class="notes muted">{{ fp().notes }}</p>
@@ -30,7 +30,7 @@ import { TimesTable } from './times-table';
     @if (times(); as tm) {
       <lt-times-table [times]="tm" />
     }
-    <div class="row end">
+    <div class="row end no-print">
       <a class="lt-btn primary" [routerLink]="['/assembly', fp().id]"><lt-icon name="construction" />{{ 'card.assemble' | t }}</a>
     </div>
   `,

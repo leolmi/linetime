@@ -1,5 +1,5 @@
 /* Temi: variabili CSS. Chiaro di default, scuro con [data-theme=dark] o preferenza di sistema. */
-:root {
+@mixin light {
   --bg: #f4f5f7;
   --surface: #ffffff;
   --surface-2: #eceef2;
@@ -32,6 +32,9 @@
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   color-scheme: light;
+}
+:root {
+  @include light;
 }
 
 @mixin dark {
@@ -420,4 +423,45 @@ textarea.lt-input {
 .tabs > :disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Stampa: sempre tema chiaro, solo il contenuto (niente barra laterale, comandi, scroll) */
+.print-only {
+  display: none;
+}
+@media print {
+  :root:root {
+    @include light;
+    --shadow: none;
+  }
+  html,
+  body {
+    height: auto;
+    background: #fff;
+    font-size: 12px;
+  }
+  .no-print,
+  lt-shell > aside,
+  lt-update-dialog {
+    display: none !important;
+  }
+  lt-shell {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  lt-shell > main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .card {
+    box-shadow: none;
+    border: 1px solid var(--border);
+    break-inside: avoid;
+    margin-bottom: 0.75rem;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }

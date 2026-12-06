@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FinishedProduct } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { TPipe } from '../core/i18n';
+import { PrefsService } from '../core/prefs.service';
 import { ViewState } from '../core/view-state';
 import { FinishedList } from '../ui/finished-list';
 import { Icon } from '../ui/ui';
@@ -20,10 +21,17 @@ const MAX_CARDS = 6;
         <a class="lt-btn icon" routerLink="/assembly" [title]="'fp.new' | t"><lt-icon name="add" /></a>
       </lt-finished-list>
       <section class="cards">
-        @if (cards().length > 1) {
-          <div class="row end">
-            <button class="lt-btn" (click)="state.cards.set([])"><lt-icon name="close_small" />{{ 'home.closeAll' | t }}</button>
+        @if (cards().length) {
+          <div class="row end gap no-print">
+            <button class="lt-btn" (click)="print()"><lt-icon name="print" />{{ 'home.print' | t }}</button>
+            @if (cards().length > 1) {
+              <button class="lt-btn" (click)="state.cards.set([])"><lt-icon name="close_small" />{{ 'home.closeAll' | t }}</button>
+            }
           </div>
+          <header class="print-only print-head">
+            <h1>{{ 'home.printTitle' | t }}</h1>
+            <span class="muted small">{{ printedAt() }}</span>
+          </header>
         }
         @for (fp of cards(); track fp.id) {
           <lt-product-card [fp]="fp" (closed)="close(fp.id)" />
@@ -40,6 +48,14 @@ const MAX_CARDS = 6;
     .home { grid-template-columns: minmax(240px, 320px) 1fr; }
     .cards { overflow: auto; display: flex; flex-direction: column; gap: .75rem; padding: 0 .25rem .5rem 0; }
     .hint { margin: auto; text-align: center; }
+    .print-head { justify-content: space-between; align-items: baseline; }
+    .print-head h1 { margin: 0; }
+    @media print {
+      .home { display: block; height: auto; }
+      .home > lt-finished-list { display: none; }
+      .cards { overflow: visible; display: block; padding: 0; }
+      .print-head { display: flex; margin-bottom: .75rem; }
+    }
     @media (max-width: 760px) { .home { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } }
   `,
   host: { style: 'display: block; height: 100%' },
@@ -48,6 +64,7 @@ const MAX_CARDS = 6;
 export class HomePage {
   protected readonly data = inject(DataService);
   protected readonly state = inject(ViewState);
+  private readonly prefs = inject(PrefsService);
 
   protected readonly cards = computed(() => {
     const byId = new Map(this.data.finished().map((f) => [f.id, f]));
@@ -64,6 +81,15 @@ export class HomePage {
     if (!add) this.state.cards.set([fp.id]);
     else if (this.isOpen(fp.id)) this.close(fp.id);
     else this.state.cards.update((ids) => [fp.id, ...ids].slice(0, MAX_CARDS));
+  }
+
+  protected readonly printedAt = signal('');
+
+  /** Stampa le schede aperte (lo stile di stampa nasconde elenco e comandi). */
+  protected print() {
+    this.printedAt.set(new Date().toLocaleString(this.prefs.lang()));
+    // lascia aggiornare la data nell'intestazione prima di aprire la stampa
+    setTimeout(() => window.print());
   }
 
   protected close(id: string) {
