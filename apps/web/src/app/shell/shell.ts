@@ -120,6 +120,7 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
     .backdrop { position: fixed; inset: 0; z-index: 5; background: none; border: 0; cursor: default; }
     .menu { position: absolute; left: calc(100% + .5rem); bottom: 0; width: 250px; z-index: 6; }
     .menu h3 { margin: 0; }
+    .menu > .lt-btn { align-self: stretch; width: 100%; justify-content: flex-start; text-align: left; }
     .seg { display: flex; gap: 2px; padding: 2px; background: var(--g-field); border-radius: var(--radius); }
     .seg button { flex: 1; padding: .35rem; border: 0; border-radius: calc(var(--radius) - 2px); background: none; color: var(--text); cursor: pointer; font: inherit; }
     .seg button:hover:not(.on) { background: var(--g-btn-hover); }
