@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { DataService } from './core/data.service';
-import { ConfirmDialog, Icon } from './ui/ui';
+import { ConfirmDialog } from './ui/ui';
 
 @Component({
-  imports: [RouterOutlet, ConfirmDialog, Icon],
+  imports: [RouterOutlet, ConfirmDialog],
   selector: 'lt-root',
   template: `
     <router-outlet />
     <lt-confirm />
     @if (data.message(); as m) {
-      <button class="toast" [class.error]="m.error" role="status" (click)="data.message.set(null)">
-        <lt-icon [name]="m.error ? 'error' : 'check_circle'" />{{ m.text }}
+      <button class="toast" [class]="'toast ' + m.kind" role="status" (click)="data.message.set(null)">
+        {{ m.text }}
       </button>
     }
   `,

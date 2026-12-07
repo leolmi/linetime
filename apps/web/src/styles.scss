@@ -14,7 +14,9 @@
   --accent: #e8730c;
   --accent-contrast: #ffffff;
   --danger-soft: #fbe3e3;
+  --danger-contrast: #ffffff;
   --ok: #23845a;
+  --ok-contrast: #ffffff;
   /* Superfici senza bordi: le aree si distinguono per colore di sfondo (tinta unita) */
   --g-bg: #eaedf2;
   --g-surface: #fbfcfd;
@@ -54,7 +56,9 @@
   --accent: #f59a3e;
   --accent-contrast: #1f1205;
   --danger-soft: #4a2426;
+  --danger-contrast: #2a0a0b;
   --ok: #5cc795;
+  --ok-contrast: #06200f;
   --g-bg: #12161c;
   --g-surface: #1e222c;
   --g-head: #262b36;
@@ -354,6 +358,10 @@ textarea.lt-input {
   box-shadow: var(--shadow);
   padding: 1.25rem;
   min-width: min(360px, 90vw);
+}
+.lt-dialog:focus,
+.lt-dialog:focus-visible {
+  outline: none;
 }
 .lt-dialog::backdrop {
   background: rgb(0 0 0 / 35%);

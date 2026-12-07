@@ -22,6 +22,9 @@ import { I18n } from './i18n';
 import { PrefsService } from './prefs.service';
 import { PRODUCT_ICONS } from '../ui/product-icons.data';
 
+/** Tipo di messaggio della snackbar: decide il colore. */
+export type MessageKind = 'info' | 'success' | 'warning' | 'error';
+
 /** Stato condiviso (dati piccoli: si carica tutto e si tiene in memoria). */
 @Injectable({ providedIn: 'root' })
 export class DataService {
@@ -37,7 +40,7 @@ export class DataService {
   readonly labById = computed(() => new Map(this.labs().map((l) => [l.id, l])));
   readonly finished = signal<FinishedProduct[]>([]);
   readonly loaded = signal(false);
-  readonly message = signal<{ text: string; error: boolean } | null>(null);
+  readonly message = signal<{ text: string; kind: MessageKind } | null>(null);
 
   readonly productById = computed(() => new Map(this.products().map((p) => [p.id, p])));
   readonly partById = computed(() => new Map(this.accessories().map((a) => [a.id, a])));
@@ -111,7 +114,7 @@ export class DataService {
   /** Salva un elemento dell'albero delle parti (categoria o parte, secondo i tempi). */
   async savePartNode(node: PartNodeInput): Promise<boolean> {
     const ok = await this.update((c) => savePartNode(c, node));
-    if (ok) this.notify(this.i18n.t('common.saved'));
+    if (ok) this.notify(this.i18n.t('common.saved'), 'success');
     return ok;
   }
 
@@ -127,16 +130,16 @@ export class DataService {
 
   /** Sostituisce tutti i dati con il catalogo di prova. */
   async loadDemo() {
-    if (await this.update(() => demoCatalog())) this.notify(this.i18n.t('common.saved'));
+    if (await this.update(() => demoCatalog())) this.notify(this.i18n.t('common.saved'), 'success');
   }
 
-  notify(text: string, error = false) {
-    this.message.set({ text, error });
+  notify(text: string, kind: MessageKind = 'info') {
+    this.message.set({ text, kind });
     setTimeout(
       () => {
         if (this.message()?.text === text) this.message.set(null);
       },
-      error ? 6000 : 2500,
+      kind === 'error' || kind === 'warning' ? 6000 : 2500,
     );
   }
 
@@ -165,7 +168,7 @@ export class DataService {
     try {
       const { catalog, saved } = await this.store.save(collection, item as never);
       this.apply(catalog);
-      this.notify(this.i18n.t('common.saved'));
+      this.notify(this.i18n.t('common.saved'), 'success');
       return saved as T;
     } catch (err) {
       this.notifyError(err);
@@ -185,14 +188,16 @@ export class DataService {
 
   notifyError(err: unknown) {
     let text = this.i18n.t('err.generic');
+    let kind: MessageKind = 'error';
     if (err instanceof CatalogError) {
       if (err.code === 'validation') text = this.i18n.t('err.validation');
       else if (err.code === 'in-use') text = this.i18n.t('err.inUse', err.items.join(', '));
+      if (err.code !== 'not-found') kind = 'warning';
     } else if ((err as Error)?.message === 'network') text = this.i18n.t('err.network');
     else {
       console.error(err);
       if ((err as Error)?.message) text = this.i18n.t('err.detail', (err as Error).message);
     }
-    this.notify(text, true);
+    this.notify(text, kind);
   }
 }

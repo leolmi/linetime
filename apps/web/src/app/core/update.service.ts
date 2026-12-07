@@ -52,7 +52,7 @@ export class UpdateService {
   async startup(): Promise<void> {
     if (!this.available) return;
     const done = await finishUpdate().catch(() => null);
-    if (done) this.data.notify(this.i18n.t('update.installed', done.to));
+    if (done) this.data.notify(this.i18n.t('update.installed', done.to), 'success');
     if (this.prefs.checkUpdates()) setTimeout(() => void this.check(false), STARTUP_DELAY);
   }
 
@@ -77,7 +77,7 @@ export class UpdateService {
       if (choice === 'install') await this.install(release);
     } catch (err) {
       // all'avvio un errore (es. offline) non merita un messaggio
-      if (manual) this.data.notify(this.i18n.t('update.error', message(err)), true);
+      if (manual) this.data.notify(this.i18n.t('update.error', message(err)), 'error');
       else console.warn('Update check failed', err);
     } finally {
       this.busy.set(false);
@@ -93,7 +93,7 @@ export class UpdateService {
         failed: this.i18n.t('update.failed'),
       });
     } catch (err) {
-      this.data.notify(this.i18n.t('update.installError', message(err)), true);
+      this.data.notify(this.i18n.t('update.installError', message(err)), 'error');
     }
   }
 }

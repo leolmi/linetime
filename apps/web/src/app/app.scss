@@ -1,8 +1,12 @@
+/* Snackbar in tinta unita: il colore dice il tipo di messaggio */
 .toast {
   position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 10;
-  display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; max-width: 90vw;
-  background: var(--g-surface); border: 0; box-shadow: inset 4px 0 0 var(--ok), var(--shadow);
-  border-radius: var(--radius); cursor: pointer; color: var(--text); font: inherit;
+  padding: .6rem 1rem; max-width: 90vw;
+  border: 0; box-shadow: var(--shadow); border-radius: var(--radius);
+  cursor: pointer; font: inherit; text-align: center;
+  background: var(--g-primary); color: var(--primary-contrast);
 }
-.toast.error { background: var(--g-danger); box-shadow: inset 4px 0 0 var(--danger), var(--shadow); }
-  
+.toast:focus-visible { outline: none; }
+.toast.success { background: var(--ok); color: var(--ok-contrast); }
+.toast.warning { background: var(--accent); color: var(--accent-contrast); }
+.toast.error { background: var(--danger); color: var(--danger-contrast); }
