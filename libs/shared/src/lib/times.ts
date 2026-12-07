@@ -170,12 +170,11 @@ export function chooseLabs(
 }
 
 /**
- * Ore, minuti e secondi di una durata. Senza secondi arrotonda al minuto;
- * `minutesOnly` raccoglie tutto nei minuti (ore sempre 0).
+ * Ore, minuti e secondi di una durata. Mai arrotondata: senza secondi i minuti sono troncati
+ * e `s` resta il resto nascosto; `minutesOnly` raccoglie tutto nei minuti (ore sempre 0).
  */
-function split(value: Seconds, withSeconds: boolean, minutesOnly: boolean) {
-  const secs = Math.max(0, Math.round(value));
-  const total = withSeconds ? secs : Math.round(secs / 60) * 60;
+function split(value: Seconds, minutesOnly: boolean) {
+  const total = Math.max(0, Math.round(value));
   const h = minutesOnly ? 0 : Math.floor(total / 3600);
   return { h, m: Math.floor((total - h * 3600) / 60), s: total % 60 };
 }
@@ -184,7 +183,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Formatta secondi come `h:mm` / `h:mm:ss`, oppure solo minuti `m` / `m:ss`. */
 export function formatDuration(value: Seconds, withSeconds = false, minutesOnly = false): string {
-  const { h, m, s } = split(value, withSeconds, minutesOnly);
+  const { h, m, s } = split(value, minutesOnly);
   const head = minutesOnly ? String(m) : `${h}:${pad(m)}`;
   return withSeconds ? `${head}:${pad(s)}` : head;
 }
@@ -192,16 +191,22 @@ export function formatDuration(value: Seconds, withSeconds = false, minutesOnly 
 /**
  * Parti di una durata con la loro unità, senza le unità più alte nulle:
  * 3:09:30 → 3 h, 09 m, 30 s; 0:28 → 28 m; 0:00:30 → 30 s; zero → 0 m (o 0 s).
- * Con `minutesOnly`: 1:20 → 80 m.
+ * Con `minutesOnly`: 1:20 → 80 m. Senza secondi i minuti sono troncati e gli eventuali
+ * secondi diventano una parte `sup` (da mostrare piccola in apice): 1:20:30 → 80 m, 30 s sup.
  */
-export function durationParts(value: Seconds, withSeconds = false, minutesOnly = false): { n: string; u: 'h' | 'm' | 's' }[] {
-  const { h, m, s } = split(value, withSeconds, minutesOnly);
+export function durationParts(
+  value: Seconds,
+  withSeconds = false,
+  minutesOnly = false,
+): { n: string; u: 'h' | 'm' | 's'; sup?: boolean }[] {
+  const { h, m, s } = split(value, minutesOnly);
   const all = [{ v: h, u: 'h' as const }, { v: m, u: 'm' as const }, ...(withSeconds ? [{ v: s, u: 's' as const }] : [])];
   const first = all.findIndex((p) => p.v !== 0);
-  return all.slice(first < 0 ? all.length - 1 : first).map((p, i) => ({ n: i === 0 ? String(p.v) : pad(p.v), u: p.u }));
+  const parts = all.slice(first < 0 ? all.length - 1 : first).map((p, i) => ({ n: i === 0 ? String(p.v) : pad(p.v), u: p.u }));
+  return !withSeconds && s ? [...parts, { n: String(s), u: 's', sup: true }] : parts;
 }
 
-/** Durata come testo semplice con le unità: `3h09m30s`. */
+/** Durata come testo semplice con le unità: `3h09m30s` (i secondi nascosti restano in coda). */
 export function formatDurationUnits(value: Seconds, withSeconds = false, minutesOnly = false): string {
   return durationParts(value, withSeconds, minutesOnly).map((p) => p.n + p.u).join('');
 }

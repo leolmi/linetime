@@ -19,6 +19,7 @@ export interface ExecResult {
 export interface NeutralinoApi {
   init(): void;
   app: { exit(code?: number): Promise<void> };
+  window: { setTitle(title: string): Promise<void> };
   events: { on(event: string, handler: (e: CustomEvent) => void): Promise<unknown> };
   filesystem: {
     readFile(path: string): Promise<string>;

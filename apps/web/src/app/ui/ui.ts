@@ -39,13 +39,15 @@ export class Icon {
   template: `
     @for (part of parts(); track $index) {
       @if (part.sep) { <span class="sep">–</span> }
+      @else if (part.sup) { <span class="sup">{{ part.n }}</span> }
       @else { <span class="n">{{ part.n }}</span><span class="u">{{ part.u }}</span> }
     }
   `,
   styles: `
     :host { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .u { font-size: .62em; font-weight: 400; opacity: .7; margin: 0 .2em 0 .05em; }
-    .u:last-child { margin-right: 0; }
+    .u, .sup { font-size: .62em; font-weight: 400; opacity: .7; margin: 0 .2em 0 .05em; }
+    .sup { vertical-align: super; line-height: 0; margin-left: 0; }
+    .u:last-child, .sup:last-child { margin-right: 0; }
     .sep { margin: 0 .2em; }
   `,
   host: { '[attr.title]': 'title()' },
@@ -63,7 +65,7 @@ export class Dur {
     const min = this.prefs.minutesOnly();
     const max = this.max();
     const one = (x: number) => durationParts(x, sec, min).map((p) => ({ ...p, sep: false }));
-    return max == null || max === v ? one(v) : [...one(v), { n: '', u: '', sep: true }, ...one(max)];
+    return max == null || max === v ? one(v) : [...one(v), { n: '', u: '', sep: true, sup: false }, ...one(max)];
   });
   /** Valore esatto (con i secondi) al passaggio del mouse. */
   protected readonly title = computed(() => {

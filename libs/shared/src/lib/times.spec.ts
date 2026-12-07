@@ -1,5 +1,5 @@
 import { Accessory, BaseProduct, FinishedProduct } from './model';
-import { chooseLabs, computeTimes, formatDuration, formatDurationUnits, isApplicable, leaves, parseDuration } from './times';
+import { chooseLabs, computeTimes, durationParts, formatDuration, formatDurationUnits, isApplicable, leaves, parseDuration } from './times';
 
 const product: BaseProduct = {
   id: 'p1',
@@ -81,9 +81,11 @@ describe('times', () => {
     expect(formatDuration(7500)).toBe('2:05');
     expect(formatDuration(7505, true)).toBe('2:05:05');
     expect(formatDuration(7529)).toBe('2:05');
-    expect(formatDuration(7530)).toBe('2:06');
+    expect(formatDuration(7559)).toBe('2:05');
     expect(formatDurationUnits(11370, true)).toBe('3h09m30s');
-    expect(formatDurationUnits(11370)).toBe('3h10m');
+    expect(formatDurationUnits(11370)).toBe('3h09m30s');
+    expect(durationParts(4830, false, true)).toEqual([{ n: '80', u: 'm' }, { n: '30', u: 's', sup: true }]);
+    expect(durationParts(4800, false, true)).toEqual([{ n: '80', u: 'm' }]);
     expect(formatDurationUnits(1680)).toBe('28m');
     expect(formatDurationUnits(480)).toBe('8m');
     expect(formatDurationUnits(30, true)).toBe('30s');

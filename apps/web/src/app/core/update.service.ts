@@ -1,6 +1,6 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { DataService } from './data.service';
-import { isDesktop } from './desktop/neutralino';
+import { isDesktop, nl } from './desktop/neutralino';
 import {
   AppRelease,
   compareVersions,
@@ -51,6 +51,7 @@ export class UpdateService {
 
   async startup(): Promise<void> {
     if (!this.available) return;
+    if (this.version) void nl().window.setTitle(`linetime ${this.version}`).catch(() => undefined);
     const done = await finishUpdate().catch(() => null);
     if (done) this.data.notify(this.i18n.t('update.installed', done.to), 'success');
     if (this.prefs.checkUpdates()) setTimeout(() => void this.check(false), STARTUP_DELAY);
