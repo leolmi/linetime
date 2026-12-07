@@ -17,7 +17,7 @@ const HELP: Record<'it' | 'en', HelpSection[]> = {
       title: 'Cos’è linetime',
       items: [
         'Calcola i tempi di produzione dei prodotti: si definiscono una volta i prodotti base e le parti, poi si assemblano i prodotti finiti e se ne leggono i tempi totali.',
-        'I tempi sono in ore:minuti (h:mm); i secondi sono facoltativi (h:mm:ss) e si possono mostrare dalle impostazioni.',
+        'I tempi (minutaggio) appaiono come 3h09m; dalle impostazioni si possono mostrare i secondi (3h09m30s) o tenere tutto in minuti (189m). Nei campi si scrivono come h:mm o h:mm:ss (in minuti: min o min:ss).',
       ],
     },
     {
@@ -53,7 +53,7 @@ const HELP: Record<'it' | 'en', HelpSection[]> = {
       icon: 'settings',
       title: 'Impostazioni e dati',
       items: [
-        'Dalla barra laterale: tema (chiaro, scuro, automatico), lingua, secondi, aggiornamenti, cartella dei dati, dati di prova.',
+        'Dalla barra laterale: tema (chiaro, scuro, automatico), lingua, secondi, tempi solo in minuti, aggiornamenti, cartella dei dati, dati di prova.',
         'I dati di prova sostituiscono tutti i dati attuali.',
         'Nell’app desktop i dati restano sul PC, in %APPDATA%\\linetime\\; a ogni salvataggio la versione precedente resta in un file .bak.',
         'L’app cerca da sola le nuove versioni, le scarica e si aggiorna; i dati non vengono toccati.',
@@ -66,7 +66,7 @@ const HELP: Record<'it' | 'en', HelpSection[]> = {
       title: 'What linetime is',
       items: [
         'It computes production times: define base products and parts once, then assemble finished products and read their total times.',
-        'Times are in hours:minutes (h:mm); seconds are optional (h:mm:ss) and can be shown from the settings.',
+        'Times (standard time) appear as 3h09m; from the settings you can show seconds (3h09m30s) or keep everything in minutes (189m). In the fields they are typed as h:mm or h:mm:ss (in minutes: min or min:ss).',
       ],
     },
     {
@@ -102,7 +102,7 @@ const HELP: Record<'it' | 'en', HelpSection[]> = {
       icon: 'settings',
       title: 'Settings and data',
       items: [
-        'From the sidebar: theme (light, dark, automatic), language, seconds, updates, data folder, demo data.',
+        'From the sidebar: theme (light, dark, automatic), language, seconds, minutes only, updates, data folder, demo data.',
         'Demo data replaces all current data.',
         'In the desktop app data stays on the PC, in %APPDATA%\\linetime\\; on every save the previous version is kept in a .bak file.',
         'The app looks for new versions by itself, downloads them and updates; data is left untouched.',

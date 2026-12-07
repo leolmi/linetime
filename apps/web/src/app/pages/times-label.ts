@@ -1,19 +1,15 @@
-import { formatDuration, LabTime } from '@linetime/shared';
+import { formatDurationUnits, LabTime } from '@linetime/shared';
 
-const fmt = (s: number) => formatDuration(s, s % 60 !== 0);
-
-/** Riassunto dei tempi per gli elenchi: "0:50", oppure "0:45–1:00" con più laboratori. */
-export function timesLabel(times: LabTime[] | undefined): string {
-  if (!times?.length) return '';
+/** Intervallo dei tempi per gli elenchi: un solo valore, oppure min–max con più laboratori. */
+export function timesRange(times: LabTime[] | undefined): { min: number; max: number } | undefined {
+  if (!times?.length) return undefined;
   const values = times.map((t) => t.time);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  return min === max ? fmt(min) : `${fmt(min)}–${fmt(max)}`;
+  return { min: Math.min(...values), max: Math.max(...values) };
 }
 
-/** Descrizione completa per i suggerimenti: "Interno 0:50 · Esterno 0:45". */
-export function timesHint(times: LabTime[] | undefined, labName: (id?: string) => string): string {
-  return (times ?? []).map((t) => [labName(t.labId), fmt(t.time)].filter(Boolean).join(' ')).join(' · ');
+/** Descrizione completa per i suggerimenti: "Interno 0h50m · Esterno 0h45m". */
+export function timesHint(times: LabTime[] | undefined, labName: (id?: string) => string, withSeconds: boolean, minutesOnly: boolean): string {
+  return (times ?? []).map((t) => [labName(t.labId), formatDurationUnits(t.time, withSeconds, minutesOnly)].filter(Boolean).join(' ')).join(' · ');
 }
 
 /** Tempi con una riga in più (per un altro laboratorio). */

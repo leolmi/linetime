@@ -4,13 +4,13 @@ import { FinishedProduct } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { TPipe } from '../core/i18n';
 import { ProductIconView } from '../ui/product-icons';
-import { DurPipe, Icon } from '../ui/ui';
+import { Dur, Icon } from '../ui/ui';
 import { TimesTable } from './times-table';
 
 /** Scheda di un prodotto assemblato: totale, dettaglio per parte, note, passaggio all'assemblaggio. */
 @Component({
   selector: 'lt-product-card',
-  imports: [RouterLink, TPipe, Icon, DurPipe, TimesTable, ProductIconView],
+  imports: [RouterLink, TPipe, Icon, Dur, TimesTable, ProductIconView],
   template: `
     <header class="head">
       <lt-product-icon [icon]="data.productById().get(fp().productId)?.icon" [size]="40" class="pi" />
@@ -20,7 +20,7 @@ import { TimesTable } from './times-table';
       </div>
       <div class="total">
         <span class="lt-label">{{ 'time.total' | t }}</span>
-        <span class="mono">{{ times()?.total | dur }}</span>
+        <span class="mono"><lt-dur [value]="times()?.total" /></span>
       </div>
       <button class="lt-btn icon no-print" (click)="closed.emit()" [title]="'common.close' | t"><lt-icon name="close" /></button>
     </header>

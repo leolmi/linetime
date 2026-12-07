@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { TimeBreakdown } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { TPipe } from '../core/i18n';
-import { DurPipe } from '../ui/ui';
+import { Dur } from '../ui/ui';
 
 /** Dettaglio tempi di un prodotto assemblato: base, parti, totale. */
 @Component({
   selector: 'lt-times-table',
-  imports: [TPipe, DurPipe],
+  imports: [TPipe, Dur],
   template: `
     <table class="lt-table">
       <thead>
@@ -23,21 +23,21 @@ import { DurPipe } from '../ui/ui';
           <td>{{ 'time.base' | t }} <span class="muted small">({{ times().path.slice(1).join(' › ') }})</span></td>
           <td class="num"></td>
           <td class="num mono"></td>
-          <td class="num mono">{{ times().base | dur }}</td>
+          <td class="num mono"><lt-dur [value]="times().base" /></td>
         </tr>
         @for (i of times().items; track $index) {
           <tr>
             <td>{{ data.partLabel(i.accessoryId) }}</td>
             <td class="num mono">{{ i.quantity }}</td>
-            <td class="num mono">{{ i.unit | dur }}</td>
-            <td class="num mono">{{ i.duration | dur }}</td>
+            <td class="num mono"><lt-dur [value]="i.unit" /></td>
+            <td class="num mono"><lt-dur [value]="i.duration" /></td>
           </tr>
         }
       </tbody>
       <tfoot>
         <tr>
           <td colspan="3">{{ 'time.total' | t }}</td>
-          <td class="num mono">{{ times().total | dur }}</td>
+          <td class="num mono"><lt-dur [value]="times().total" /></td>
         </tr>
       </tfoot>
     </table>

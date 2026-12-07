@@ -35,6 +35,7 @@ export interface FormNode {
     @if (category()) {
       <p class="muted small">{{ summary() }}</p>
     } @else if (node().times?.length) {
+      <div class="lt-label times-title">{{ 'times.work' | t }}</div>
       <lt-times-editor [times]="node().times ?? []" (timesChange)="timesChange.emit($event)" />
       <ng-content />
     } @else {
@@ -57,6 +58,7 @@ export interface FormNode {
     .name { font-size: 1.15rem; font-weight: 600; }
     .desc { width: 100%; resize: vertical; }
     p { margin: 0; }
+    .times-title { margin-bottom: -.5rem; }
     .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; }
     .choice {
       display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: 1.25rem 1rem;

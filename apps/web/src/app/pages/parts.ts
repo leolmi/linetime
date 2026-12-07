@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { Accessory, categoryPath, LabTime, MAX_DEPTH, PartCategory, PartNodeInput } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { I18n, TPipe } from '../core/i18n';
+import { PrefsService } from '../core/prefs.service';
 import { ViewState } from '../core/view-state';
 import { CompatPicker } from '../ui/compat-picker';
 import { DrillList, DrillNode } from '../ui/drill-list';
 import { NodeForm } from '../ui/node-form';
 import { ConfirmService, Icon, newId } from '../ui/ui';
-import { addTime, timesHint, timesLabel } from './times-label';
+import { addTime, timesHint, timesRange } from './times-label';
 
 /** Elemento in modifica: con dei tempi è una parte, senza è una categoria (vuota o con figli). */
 interface PartDraft extends PartNodeInput {
@@ -85,6 +86,7 @@ export class PartsPage {
   protected readonly state = inject(ViewState);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(I18n);
+  private readonly prefs = inject(PrefsService);
   protected readonly maxDepth = MAX_DEPTH;
 
   protected readonly draft = signal<PartDraft | null>(null);
@@ -154,8 +156,8 @@ export class PartsPage {
     const render = (x: { id: string; name: string; description?: string; times?: LabTime[] }, children: DrillNode[] = []): DrillNode => {
       const base = { id: x.id, name: x.name || '…' };
       if (x.times?.length) {
-        const hint = [x.description, x.times.length > 1 ? timesHint(x.times, lab) : ''].filter(Boolean).join(' · ');
-        return { ...base, icon: 'extension', meta: timesLabel(x.times), hint };
+        const hint = [x.description, x.times.length > 1 ? timesHint(x.times, lab, this.prefs.showSeconds(), this.prefs.minutesOnly()) : ''].filter(Boolean).join(' · ');
+        return { ...base, icon: 'extension', time: timesRange(x.times), hint };
       }
       if (children.length) return { ...base, folder: true, hint: x.description, badge: String(countParts(children)), children };
       return { ...base, folder: true, muted: true, icon: 'pending', hint: x.description || incomplete, children: [] };

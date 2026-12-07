@@ -1,5 +1,5 @@
 import { Accessory, BaseProduct, FinishedProduct } from './model';
-import { chooseLabs, computeTimes, formatDuration, isApplicable, leaves, parseDuration } from './times';
+import { chooseLabs, computeTimes, formatDuration, formatDurationUnits, isApplicable, leaves, parseDuration } from './times';
 
 const product: BaseProduct = {
   id: 'p1',
@@ -80,6 +80,23 @@ describe('times', () => {
   it('formatta e interpreta le durate', () => {
     expect(formatDuration(7500)).toBe('2:05');
     expect(formatDuration(7505, true)).toBe('2:05:05');
+    expect(formatDuration(7529)).toBe('2:05');
+    expect(formatDuration(7530)).toBe('2:06');
+    expect(formatDurationUnits(11370, true)).toBe('3h09m30s');
+    expect(formatDurationUnits(11370)).toBe('3h10m');
+    expect(formatDurationUnits(1680)).toBe('28m');
+    expect(formatDurationUnits(480)).toBe('8m');
+    expect(formatDurationUnits(30, true)).toBe('30s');
+    expect(formatDurationUnits(3630, true)).toBe('1h00m30s');
+    expect(formatDurationUnits(0)).toBe('0m');
+    expect(formatDurationUnits(0, true)).toBe('0s');
+    expect(formatDurationUnits(4800, false, true)).toBe('80m');
+    expect(formatDurationUnits(4830, true, true)).toBe('80m30s');
+    expect(formatDuration(4830, true, true)).toBe('80:30');
+    expect(formatDuration(4800, false, true)).toBe('80');
+    expect(parseDuration('80', true)).toBe(4800);
+    expect(parseDuration('80:30', true)).toBe(4830);
+    expect(parseDuration('1:20:00', true)).toBeNull();
     expect(parseDuration('2:05')).toBe(7500);
     expect(parseDuration('2:05:05')).toBe(7505);
     expect(parseDuration('2:75')).toBeNull();

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import { Icon } from './ui';
+import { Dur, Icon } from './ui';
 import { ProductIconView } from './product-icons';
 import { DragPayload, endDrag, startDrag } from './dnd';
 
@@ -11,8 +11,8 @@ export interface DrillNode {
   children?: DrillNode[];
   icon?: string;
   productIcon?: string;
-  /** Testo a destra (es. una durata). */
-  meta?: string;
+  /** Tempo a destra: un valore o un intervallo (secondi). */
+  time?: { min: number; max: number };
   badge?: string;
   hint?: string;
   /** Elemento incompleto: mostrato attenuato. */
@@ -26,7 +26,7 @@ export interface DrillNode {
  */
 @Component({
   selector: 'lt-drill-list',
-  imports: [Icon, ProductIconView],
+  imports: [Icon, Dur, ProductIconView],
   template: `
     <nav class="crumbs" aria-label="path">
       <button class="lt-btn icon" [disabled]="!trail().length" (click)="up()" aria-label="back">
@@ -62,7 +62,7 @@ export interface DrillNode {
             }
             <span class="grow name">{{ n.name }}</span>
             @if (n.badge) { <span class="badge">{{ n.badge }}</span> }
-            @if (n.meta) { <span class="mono small muted">{{ n.meta }}</span> }
+            @if (n.time; as tm) { <lt-dur class="mono small muted" [value]="tm.min" [max]="tm.max" /> }
             @if (n.folder) { <lt-icon name="chevron_right" [size]="18" class="muted" /> }
             @else if (n.drag) { <lt-icon name="drag_indicator" [size]="18" class="muted grip" /> }
           </button>

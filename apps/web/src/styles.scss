@@ -11,6 +11,8 @@
   --primary-soft: #dce8fc;
   --primary-contrast: #ffffff;
   --danger: #c93a3a;
+  --accent: #e8730c;
+  --accent-contrast: #ffffff;
   --danger-soft: #fbe3e3;
   --ok: #23845a;
   /* Superfici senza bordi: le aree si distinguono per colore di sfondo (tinta unita) */
@@ -49,6 +51,8 @@
   --primary-soft: #243553;
   --primary-contrast: #0d1424;
   --danger: #ef7b7b;
+  --accent: #f59a3e;
+  --accent-contrast: #1f1205;
   --danger-soft: #4a2426;
   --ok: #5cc795;
   --g-bg: #12161c;
@@ -238,6 +242,14 @@ a {
 .lt-btn.primary:hover:not(:disabled) {
   filter: brightness(1.08);
   background: var(--g-primary);
+}
+.lt-btn.accent {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.lt-btn.accent:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--accent);
 }
 .lt-btn.danger {
   color: var(--danger);

@@ -63,6 +63,10 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
               <input type="checkbox" [checked]="prefs.showSeconds()" (change)="prefs.showSeconds.set($any($event.target).checked)" />
               {{ 'prefs.seconds' | t }}
             </label>
+            <label class="lt-check">
+              <input type="checkbox" [checked]="prefs.minutesOnly()" (change)="prefs.minutesOnly.set($any($event.target).checked)" />
+              {{ 'prefs.minutesOnly' | t }}
+            </label>
             @if (update.available) {
               <label class="lt-check">
                 <input type="checkbox" [checked]="prefs.checkUpdates()" (change)="prefs.checkUpdates.set($any($event.target).checked)" />

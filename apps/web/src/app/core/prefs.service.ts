@@ -16,6 +16,8 @@ export class PrefsService {
   readonly theme = signal<Theme>(stored('theme', ['light', 'dark', 'auto'], 'auto'));
   readonly lang = signal<Lang>(stored('lang', ['it', 'en'], navigator.language.startsWith('it') ? 'it' : 'en'));
   readonly showSeconds = signal(settings.get('seconds') === '1');
+  /** Tempi solo in minuti (80m invece di 1h20m). */
+  readonly minutesOnly = signal(settings.get('minutesOnly') === '1');
   /** Cerca una versione nuova all'avvio (app desktop). */
   readonly checkUpdates = signal(settings.get('checkUpdates') !== '0');
   /** Versione che l'utente ha scelto di saltare: non viene riproposta all'avvio. */
@@ -33,6 +35,7 @@ export class PrefsService {
       this.doc.documentElement.lang = this.lang();
     });
     effect(() => settings.set('seconds', this.showSeconds() ? '1' : '0'));
+    effect(() => settings.set('minutesOnly', this.minutesOnly() ? '1' : '0'));
     effect(() => settings.set('checkUpdates', this.checkUpdates() ? '1' : '0'));
     effect(() => settings.set('skippedVersion', this.skippedVersion()));
   }

@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { BaseProduct, CategoryNode, findPath, isCategory, isLeaf, LabTime, MAX_DEPTH } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { I18n, TPipe } from '../core/i18n';
+import { PrefsService } from '../core/prefs.service';
 import { ViewState } from '../core/view-state';
 import { DrillList, DrillNode } from '../ui/drill-list';
 import { NodeForm } from '../ui/node-form';
 import { ConfirmService, Icon, newId } from '../ui/ui';
-import { addTime, timesHint, timesLabel } from './times-label';
+import { addTime, timesHint, timesRange } from './times-label';
 
 const clone = <T>(v: T): T => structuredClone(v);
 const focusName = () => setTimeout(() => (document.getElementById('nname') as HTMLInputElement | null)?.focus());
@@ -81,6 +82,7 @@ export class ProductsPage {
   protected readonly state = inject(ViewState);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(I18n);
+  private readonly prefs = inject(PrefsService);
   protected readonly maxDepth = MAX_DEPTH;
 
   /** Copia di lavoro del prodotto base in modifica. */
@@ -146,8 +148,8 @@ export class ProductsPage {
       const base = { id: n.id, name: n.name || '…', hint: n.description, productIcon };
       if (isCategory(n)) return { ...base, folder: true, badge: String(countLeaves(n.children!)), children: n.children!.map((c) => node(c)) };
       if (isLeaf(n)) {
-        const hint = [n.description, n.times!.length > 1 ? timesHint(n.times, lab) : ''].filter(Boolean).join(' · ');
-        return { ...base, icon: 'radio_button_unchecked', meta: timesLabel(n.times), hint };
+        const hint = [n.description, n.times!.length > 1 ? timesHint(n.times, lab, this.prefs.showSeconds(), this.prefs.minutesOnly()) : ''].filter(Boolean).join(' · ');
+        return { ...base, icon: 'radio_button_unchecked', time: timesRange(n.times), hint };
       }
       return { ...base, folder: true, muted: true, icon: 'pending', hint: n.description || incomplete, children: [] };
     };

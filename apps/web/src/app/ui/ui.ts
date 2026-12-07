@@ -1,18 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
   Injectable,
   input,
   model,
-  Pipe,
-  PipeTransform,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { formatDuration, parseDuration } from '@linetime/shared';
+import { durationParts, formatDuration, formatDurationUnits, parseDuration } from '@linetime/shared';
 import { PrefsService } from '../core/prefs.service';
 import { TKey, TPipe } from '../core/i18n';
 
@@ -30,16 +30,52 @@ export class Icon {
   readonly size = input<number>(20);
 }
 
-/** Durata in secondi formattata secondo la preferenza "mostra secondi". */
-@Pipe({ name: 'dur', pure: false })
-export class DurPipe implements PipeTransform {
+/**
+ * Durata in secondi con le unità piccole ai piedi dei numeri (3h09m30s), secondo la
+ * preferenze "mostra secondi" e "solo minuti". Con `max` diverso da `value` mostra un intervallo.
+ */
+@Component({
+  selector: 'lt-dur',
+  template: `
+    @for (part of parts(); track $index) {
+      @if (part.sep) { <span class="sep">–</span> }
+      @else { <span class="n">{{ part.n }}</span><span class="u">{{ part.u }}</span> }
+    }
+  `,
+  styles: `
+    :host { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .u { font-size: .62em; font-weight: 400; opacity: .7; margin: 0 .2em 0 .05em; }
+    .u:last-child { margin-right: 0; }
+    .sep { margin: 0 .2em; }
+  `,
+  host: { '[attr.title]': 'title()' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Dur {
   private readonly prefs = inject(PrefsService);
-  transform(value: number | null | undefined): string {
-    return value == null ? '' : formatDuration(value, this.prefs.showSeconds() || value % 60 !== 0);
-  }
+  readonly value = input<number | null | undefined>(null);
+  readonly max = input<number | null | undefined>(null);
+
+  protected readonly parts = computed(() => {
+    const v = this.value();
+    if (v == null) return [];
+    const sec = this.prefs.showSeconds();
+    const min = this.prefs.minutesOnly();
+    const max = this.max();
+    const one = (x: number) => durationParts(x, sec, min).map((p) => ({ ...p, sep: false }));
+    return max == null || max === v ? one(v) : [...one(v), { n: '', u: '', sep: true }, ...one(max)];
+  });
+  /** Valore esatto (con i secondi) al passaggio del mouse. */
+  protected readonly title = computed(() => {
+    const v = this.value();
+    const max = this.max();
+    if (v == null) return null;
+    const exact = (x: number) => formatDurationUnits(x, true, this.prefs.minutesOnly());
+    return exact(v) + (max != null && max !== v ? ` – ${exact(max)}` : '');
+  });
 }
 
-/** Campo durata `h:mm[:ss]` legato a un valore in secondi. */
+/** Campo durata `h:mm[:ss]` (o `m[:ss]` con la preferenza "solo minuti") legato a un valore in secondi. */
 @Component({
   selector: 'lt-duration-input',
   imports: [TPipe],
@@ -47,7 +83,7 @@ export class DurPipe implements PipeTransform {
     class="lt-input mono"
     [class.invalid]="invalid()"
     [value]="text()"
-    [placeholder]="'time.format' | t"
+    [placeholder]="(prefs.minutesOnly() ? 'time.formatMin' : 'time.format') | t"
     [attr.aria-label]="label()"
     inputmode="numeric"
     (input)="onInput($any($event.target).value)"
@@ -57,7 +93,7 @@ export class DurPipe implements PipeTransform {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DurationInput {
-  private readonly prefs = inject(PrefsService);
+  protected readonly prefs = inject(PrefsService);
   readonly value = model<number | undefined>(undefined);
   readonly label = input<string>('');
   protected readonly text = signal('');
@@ -66,21 +102,40 @@ export class DurationInput {
   constructor() {
     effect(() => {
       const v = this.value();
-      const current = parseDuration(this.text());
-      if (v !== current) this.text.set(v == null ? '' : formatDuration(v, this.prefs.showSeconds() || v % 60 !== 0));
+      const current = untracked(() => this.parse(this.text()));
+      if (v !== current) this.text.set(v == null ? '' : untracked(() => this.format(v)));
     });
+    // Cambiando le preferenze sul formato il campo si riallinea.
+    effect(() => {
+      this.prefs.showSeconds();
+      this.prefs.minutesOnly();
+      untracked(() => {
+        this.invalid.set(false);
+        this.normalize();
+      });
+    });
+  }
+
+  private format(v: number) {
+    return formatDuration(v, this.prefs.showSeconds(), this.prefs.minutesOnly());
+  }
+
+  /** Un numero solo vale ore (o minuti, con "solo minuti"). */
+  private parse(text: string) {
+    const minutes = this.prefs.minutesOnly();
+    return parseDuration(!minutes && /^\d+$/.test(text.trim()) ? `${text.trim()}:00` : text, minutes);
   }
 
   protected onInput(text: string) {
     this.text.set(text);
-    const parsed = parseDuration(/^\d+$/.test(text.trim()) ? `${text.trim()}:00` : text);
+    const parsed = this.parse(text);
     this.invalid.set(parsed == null);
     if (parsed != null) this.value.set(parsed);
   }
 
   protected normalize() {
     const v = this.value();
-    if (v != null && !this.invalid()) this.text.set(formatDuration(v, this.prefs.showSeconds() || v % 60 !== 0));
+    if (v != null && !this.invalid()) this.text.set(this.format(v));
   }
 }
 

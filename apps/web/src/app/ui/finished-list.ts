@@ -3,12 +3,12 @@ import { FinishedProduct } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { TPipe } from '../core/i18n';
 import { ProductIconView } from './product-icons';
-import { DurPipe, Icon } from './ui';
+import { Dur, Icon } from './ui';
 
 /** Elenco dei prodotti assemblati con ricerca a parole (fascia verticale con scroll propria). */
 @Component({
   selector: 'lt-finished-list',
-  imports: [TPipe, Icon, DurPipe, ProductIconView],
+  imports: [TPipe, Icon, Dur, ProductIconView],
   template: `
     <div class="panel-head stack-head">
       <div class="row gap">
@@ -33,7 +33,7 @@ import { DurPipe, Icon } from './ui';
               <span class="name">{{ r.fp.name }}</span>
               <span class="muted small">{{ r.path || ('fp.broken' | t) }}</span>
             </span>
-            <span class="mono small">{{ r.total | dur }}</span>
+            <span class="mono small"><lt-dur [value]="r.total" /></span>
           </button>
         </li>
       } @empty {

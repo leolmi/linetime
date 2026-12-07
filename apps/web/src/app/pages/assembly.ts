@@ -28,8 +28,8 @@ import { DragPayload, dragging, dropped, endDrag, startDrag } from '../ui/dnd';
 import { DrillList, DrillNode } from '../ui/drill-list';
 import { FinishedList } from '../ui/finished-list';
 import { ProductIconView } from '../ui/product-icons';
-import { ConfirmService, DurPipe, Icon } from '../ui/ui';
-import { timesLabel } from './times-label';
+import { ConfirmService, Dur, Icon } from '../ui/ui';
+import { timesRange } from './times-label';
 
 type Tab = 'products' | 'parts';
 
@@ -38,7 +38,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
 /** Vista assemblaggio: elenco a sinistra, editor al centro, prodotti base o parti compatibili a destra. */
 @Component({
   selector: 'lt-assembly',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TPipe, Icon, DurPipe, DrillList, FinishedList, ProductIconView],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TPipe, Icon, Dur, DrillList, FinishedList, ProductIconView],
   template: `
     <div class="cols asm">
       <lt-finished-list [(query)]="state.assemblyQuery" [isSelected]="isCurrent" (picked)="open($event.fp.id)" />
@@ -58,7 +58,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
           </div>
           <div class="total">
             <span class="lt-label">{{ 'time.total' | t }}</span>
-            <span class="mono">{{ (times()?.total ?? null) | dur }}</span>
+            <span class="mono"><lt-dur [value]="times()?.total ?? null" /></span>
             @if (times()?.labs; as n) {
               <span class="labs muted">{{ (n === 1 ? 'asm.labOne' : 'asm.labCount') | t: n }}</span>
             }
@@ -81,7 +81,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
                 <strong>{{ b.path }}</strong>
               </div>
               <ng-container *ngTemplateOutlet="labCell; context: { times: b.leaf.times, lab: d().baseLabId, row: -1 }" />
-              <span class="mono">{{ b.time | dur }}</span>
+              <span class="mono"><lt-dur [value]="b.time" /></span>
               <button class="lt-btn icon" (click)="tab.set('products')" [title]="'asm.change' | t"><lt-icon name="swap_horiz" /></button>
               <button class="lt-btn icon danger" (click)="removeBase()" [title]="'asm.removeBase' | t"><lt-icon name="close" /></button>
             </div>
@@ -100,8 +100,8 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
                       <button class="lt-btn icon" (click)="addQty(i, 1)" [attr.aria-label]="'+'"><lt-icon name="add" [size]="16" /></button>
                     </span>
                     <ng-container *ngTemplateOutlet="labCell; context: { times: data.partById().get(u.accessoryId)?.times, lab: u.labId, row: i }" />
-                    <span class="mono muted unit">× {{ unit(u) | dur }}</span>
-                    <span class="mono sub">{{ unit(u) * u.quantity | dur }}</span>
+                    <span class="mono muted unit">× <lt-dur [value]="unit(u)" /></span>
+                    <span class="mono sub"><lt-dur [value]="unit(u) * u.quantity" /></span>
                     <button class="lt-btn icon danger" (click)="removeUse(u.accessoryId)" [title]="'common.delete' | t">
                       <lt-icon name="close" [size]="18" />
                     </button>
@@ -130,7 +130,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
           @if (dirty()) {
             <button class="lt-btn" (click)="revert()">{{ 'common.cancel' | t }}</button>
           }
-          <button class="lt-btn" [disabled]="!d().id && !dirty()" (click)="open('')"><lt-icon name="add" />{{ 'fp.newShort' | t }}</button>
+          <button class="lt-btn accent" [disabled]="!d().id && !dirty()" (click)="open('')"><lt-icon name="add" />{{ 'fp.newShort' | t }}</button>
           <button class="lt-btn primary" [disabled]="busy() || !d().leafId || !dirty()" (click)="save()">
             <lt-icon name="save" />{{ 'common.save' | t }}
           </button>
@@ -293,7 +293,7 @@ export class AssemblyPage {
   protected readonly productNodes = computed<DrillNode[]>(() => {
     const toNode = (p: BaseProduct, n: CategoryNode, productIcon?: string): DrillNode | null => {
       const base = { id: n.id, name: n.name, hint: n.description, productIcon };
-      if (isLeaf(n)) return { ...base, icon: 'radio_button_unchecked', meta: timesLabel(n.times), drag: { kind: 'leaf', productId: p.id, leafId: n.id } };
+      if (isLeaf(n)) return { ...base, icon: 'radio_button_unchecked', time: timesRange(n.times), drag: { kind: 'leaf', productId: p.id, leafId: n.id } };
       if (!isCategory(n)) return null;
       const children = n.children!.map((c) => toNode(p, c)).filter((c): c is DrillNode => !!c);
       return children.length ? { ...base, folder: true, children } : null;
@@ -312,7 +312,7 @@ export class AssemblyPage {
       id: a.id,
       name: a.name,
       icon: 'extension',
-      meta: timesLabel(a.times),
+      time: timesRange(a.times),
       badge: used.has(a.id) ? `× ${used.get(a.id)}` : undefined,
       hint: a.description,
       drag: { kind: 'part', id: a.id },
