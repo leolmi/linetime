@@ -99,7 +99,9 @@ export class ProductsPage {
       const id = this.id();
       untracked(() => {
         const p = id ? this.data.productById().get(id) : undefined;
-        if (p) (isLeaf(p) ? this.pick(p.id) : this.onPath([p.id]));
+        if (!p) return;
+        if (isLeaf(p)) void this.pick(p.id);
+        else void this.onPath([p.id]);
       });
     });
     // riapre il prodotto del percorso salvato; lo chiude se sparisce (es. dati di prova)
@@ -177,7 +179,7 @@ export class ProductsPage {
     const d = this.draft();
     if (!d) return null;
     const trail = this.trail();
-    let node: CategoryNode | null = null;
+    let node: CategoryNode | null;
     let depth = 0;
     if (!trail.length) node = this.selId() === d.id ? d : null;
     else {
@@ -224,8 +226,9 @@ export class ProductsPage {
 
   /** Clic su una foglia: nel livello aperto o, alla radice, un prodotto base foglia. */
   protected async pick(id: string) {
-    if (!this.state.productsPath().length) {
+    if (!this.state.productsPath().length || this.data.productById().has(id)) {
       if (!(await this.switchTo(id))) return;
+      if (this.state.productsPath().length) this.state.productsPath.set([]);
     }
     this.selId.set(id);
   }

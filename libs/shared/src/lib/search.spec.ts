@@ -11,6 +11,7 @@ describe('searchFinished', () => {
   it('finds by base product', () => {
     expect(names('gli zaini')).toHaveLength(3);
     expect(names('zaino')).toHaveLength(3);
+    expect(names('le borse')).toEqual(['Bauletto in pelle', 'Shopper tela e pelle']);
   });
 
   it('finds by leaf', () => {
@@ -25,7 +26,7 @@ describe('searchFinished', () => {
   });
 
   it('empty query returns everything, unknown words nothing', () => {
-    expect(names('  ')).toHaveLength(3);
+    expect(names('  ')).toHaveLength(demoCatalog().finished.length);
     expect(names('valigie')).toEqual([]);
   });
 });

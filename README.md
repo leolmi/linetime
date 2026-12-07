@@ -1,28 +1,63 @@
 # linetime
 
-Calcolo dei tempi di produzione (prodotti base, accessori, prodotti finiti). App desktop per
-Windows: [Neutralino](https://neutralino.js.org) + Angular, monorepo Nx.
+App desktop per Windows che calcola i **tempi di produzione** di articoli di pelletteria e
+accessori moda (zaini, borse, valige, cinture, portafogli…): si definiscono una volta i
+prodotti base e le parti, poi si assemblano i prodotti finiti e se ne leggono i tempi totali.
 
-- **Dati**: file di testo nella cartella dell'utente, `%APPDATA%\linetime\` (`catalog.json`,
-  `settings.json`; al salvataggio la versione precedente resta in `.bak`). Nessun login.
-- **Aggiornamenti**: l'app legge l'ultima release GitHub di `leolmi/linetime`
-  (`manifest.json` + zip), la scarica e si sostituisce (vedi `apps/web/src/app/core/desktop/`).
+## Come funziona
 
-## Comandi
+- **Prodotti base**: ognuno è un albero di categorie da 1 a 5 livelli (es. *Zaino → Medio →
+  Variante B*). Ogni elemento può essere **vuoto** (ancora da decidere), **categoria** (ha dei
+  figli) oppure **foglia** (ha un tempo).
+- **Parti**: lavorazioni aggiuntive (tasche, organizer, imbottiture…) organizzate a loro volta
+  per categorie. Una parte può essere generica oppure compatibile solo con certi prodotti o
+  categorie, e in quel caso vale per tutte le foglie sottostanti.
+- **Laboratori**: un elemento può avere più tempi, uno per laboratorio.
+- **Assemblaggio**: si sceglie una foglia del prodotto base e ci si trascinano le parti
+  (anche più volte). Il laboratorio si sceglie riga per riga, oppure con le scorciatoie
+  *Tempo minore* / *Meno laboratori*.
+- **Repertorio**: i prodotti finiti salvati compaiono in Home, con il tempo totale, il dettaglio
+  e il numero di laboratori coinvolti. La ricerca accetta frasi come
+  *"gli zaini che usano almeno un organizer"*.
+
+I tempi sono in ore:minuti (i secondi sono facoltativi). L'interfaccia ha tema chiaro/scuro e
+la scelta della lingua. Dal menu impostazioni si possono caricare dati di prova.
+
+## Installazione e aggiornamenti
+
+Si scarica `linetime.exe` dall'ultima [release](https://github.com/leolmi/linetime/releases).
+L'app controlla da sola le nuove release, le scarica e si sostituisce.
+
+I dati restano sul PC, in `%APPDATA%\linetime\` (`catalog.json`, `settings.json`). A ogni
+salvataggio la versione precedente viene conservata in `.bak`. Non serve nessun account.
+
+## Sviluppo
+
+Monorepo [Nx](https://nx.dev): Angular 22 + [Neutralino](https://neutralino.js.org) 6.10.
+
+| Percorso | Contenuto |
+|---|---|
+| `apps/web` | interfaccia Angular (pagine, componenti, servizi desktop e di aggiornamento) |
+| `libs/shared` | modello dati, calcolo tempi, validazione, ricerca, dati di prova |
+| `apps/api` | vecchia versione web (NestJS + MongoDB, login via PIN), al momento non usata |
+| `scripts` | avvio di Neutralino, creazione del pacchetto, pubblicazione della release |
 
 | Comando | Uso |
 |---|---|
+| `npm install` | dipendenze |
 | `npx nx serve web` | app nel browser (dati in localStorage) |
 | `npm run desktop` | finestra Neutralino collegata a `nx serve web` |
-| `npm run package` | `release/linetime/linetime.exe` + pacchetto di aggiornamento (zip + `manifest.json`) |
-| `npm run release` | pubblica il pacchetto come release GitHub `v<versione>` (GitHub CLI) |
 | `npx nx run-many -t test,lint,typecheck` | verifiche |
+| `npm run package` | `release/linetime/linetime.exe` + pacchetto di aggiornamento (zip + `manifest.json`) |
+| `npm run release` | pubblica il pacchetto come release GitHub `v<versione>` (richiede GitHub CLI) |
 
-La versione dell'app è in `neutralino.config.json`: va aumentata prima di `package`/`release`.
-Neutralino non è installato qui: `scripts/neu.mjs` usa il CLI `neu` di `../edimus`, i binari
-6.10.0 in `bin/` (non versionata) sono copiati da edimus e il client è
-`apps/web/public/neutralino.js` (da `@neutralinojs/lib` 6.10.0). `tokenSecurity` resta `none`:
-con `one-time` il client non si collega.
+### Note
 
-`apps/api` (NestJS + MongoDB, login via PIN) è la vecchia versione web, al momento non usata:
-si riattiva con `BACKEND = 'api'` in `apps/web/src/app/core/env.ts`.
+- La versione dell'app è in `neutralino.config.json` e va aumentata prima di
+  `package`/`release`.
+- Neutralino non viene installato come dipendenza: `scripts/neu.mjs` usa il CLI `neu` di
+  `../edimus`, i binari 6.10.0 vanno copiati in `bin/` (cartella non versionata) e il client è
+  `apps/web/public/neutralino.js` (da `@neutralinojs/lib` 6.10.0).
+- `tokenSecurity` resta `none`, perché con `one-time` il client non si collega.
+- Per riattivare il backend web: `BACKEND = 'api'` in `apps/web/src/app/core/env.ts`, con le
+  variabili di `apps/api/.env.example` in `apps/api/.env`.

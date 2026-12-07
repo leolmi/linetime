@@ -20,7 +20,7 @@ import { Icon } from './ui';
         <lt-icon name="expand_more" [size]="18" class="muted" />
       </button>
     }
-    <dialog #dlg class="lt-dialog" (cancel)="close()" (click)="backdrop($event)">
+    <dialog #dlg class="lt-dialog" tabindex="-1" (cancel)="close()" (keydown.escape)="close()" (click)="backdrop($event)">
       <h2>{{ 'icon.choose' | t }}</h2>
       <div class="grid" role="radiogroup" [attr.aria-label]="'icon.choose' | t">
         @for (ic of icons; track ic.id) {

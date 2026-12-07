@@ -23,4 +23,14 @@ describe('demoCatalog', () => {
       expect(product && computeTimes(f, product, c.accessories).total).toBeGreaterThan(0);
     }
   });
+
+  it('keeps product-specific parts apart', () => {
+    const part = (id: string) => c.accessories.find((a) => a.id === id) ?? c.accessories[0];
+    const product = (id: string) => c.products.find((p) => p.id === id) ?? c.products[0];
+    expect(isApplicable(part('demo-p20a'), product('demo-zaino'), 'demo-zaino-medio')).toBe(false);
+    expect(isApplicable(part('demo-p01a'), product('demo-cintura'), 'demo-cintura-classica')).toBe(false);
+    expect(isApplicable(part('demo-p23a'), product('demo-cintura'), 'demo-cintura-classica')).toBe(true);
+    expect(isApplicable(part('demo-p09a'), product('demo-borsa'), 'demo-borsa-tote-s')).toBe(false);
+    expect(isApplicable(part('demo-p09a'), product('demo-borsa'), 'demo-borsa-bauletto-m')).toBe(true);
+  });
 });
