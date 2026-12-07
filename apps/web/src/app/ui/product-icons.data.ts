@@ -50,8 +50,9 @@ export const PRODUCT_ICONS: ProductIcon[] = [
   {
     id: 'belt',
     label: { it: 'Cintura', en: 'Belt' },
-    svg: `<path d="M4 22Q29 31 54 24L60 30L54 36Q29 43 4 34z"/><rect x="20" y="21" width="16" height="24" rx="3"/>
-      <path d="M20 33h11"/>${dot(42, 32.4)}${dot(48, 31.5)}`,
+    svg: `<path d="M4 24h14M4 40h14M44 24h4M44 40h4M53 24h7M53 40h7"/>
+      <rect x="18" y="16" width="26" height="32" rx="7"/><rect x="24" y="22" width="14" height="20" rx="3"/>
+      <path d="M28 32h16"/><rect x="48" y="21" width="5" height="22" rx="2"/>${dot(10, 32, 1.8)}`,
   },
   {
     id: 'gloves',
