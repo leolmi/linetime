@@ -4,6 +4,8 @@ App desktop per Windows che calcola i **tempi di produzione** di articoli di pel
 accessori moda (zaini, borse, valige, cinture, portafogli…): si definiscono una volta i
 prodotti base e le parti, poi si assemblano i prodotti finiti e se ne leggono i tempi totali.
 
+![home](docs/linetime_home.png)
+
 ## Come funziona
 
 - **Prodotti base**: ognuno è un albero di categorie da 1 a 5 livelli (es. *Zaino → Medio →

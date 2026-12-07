@@ -32,6 +32,9 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
         }
       </nav>
       <span class="grow"></span>
+      <a class="side-btn" routerLink="/help" routerLinkActive="active" [title]="'nav.help' | t" [attr.aria-label]="'nav.help' | t">
+        <lt-icon name="help" [size]="22" />
+      </a>
       <button class="side-btn" (click)="nextTheme()" [title]="('prefs.theme' | t) + ': ' + (theme().label | t)"
               [attr.aria-label]="'prefs.theme' | t">
         <lt-icon [name]="theme().icon" [size]="22" />

@@ -17,6 +17,7 @@ export const appRoutes: Route[] = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'home' },
       { path: 'home', loadComponent: () => import('./pages/home').then((m) => m.HomePage) },
+      { path: 'help', loadComponent: () => import('./pages/help').then((m) => m.HelpPage) },
       { path: 'assembly', canDeactivate: [unsaved], loadComponent: () => import('./pages/assembly').then((m) => m.AssemblyPage) },
       { path: 'assembly/:id', canDeactivate: [unsaved], loadComponent: () => import('./pages/assembly').then((m) => m.AssemblyPage) },
       {
