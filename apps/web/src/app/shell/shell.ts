@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
-import { DataService } from '../core/data.service';
+import { DataService, DemoSet } from '../core/data.service';
 import { openFolder } from '../core/desktop/neutralino';
 import { BACKEND } from '../core/env';
 import { dataFolder } from '../core/platform';
@@ -162,7 +162,15 @@ export class Shell implements OnInit {
 
   protected async loadDemo() {
     this.menu.set(false);
-    if (await this.confirm.ask(this.i18n.t('prefs.demoConfirm'), 'prefs.demo')) await this.data.loadDemo();
+    const set = await this.confirm.choose<DemoSet>(
+      this.i18n.t('prefs.demoConfirm'),
+      [
+        { id: 'base', label: 'prefs.demo.base' },
+        { id: 'bags', label: 'prefs.demo.bags' },
+      ],
+      'prefs.demo',
+    );
+    if (set) await this.data.loadDemo(set);
   }
 
   protected openData() {

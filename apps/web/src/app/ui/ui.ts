@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
   viewChild,
+  WritableSignal,
 } from '@angular/core';
 import { durationParts, formatDuration, formatDurationUnits, parseDuration } from '@linetime/shared';
 import { PrefsService } from '../core/prefs.service';
@@ -144,11 +145,27 @@ export class DurationInput {
 /** Dialogo di conferma fatto in casa (elemento <dialog> nativo). */
 @Injectable({ providedIn: 'root' })
 export class ConfirmService {
-  readonly request = signal<{ text: string; ok: TKey; resolve: (ok: boolean) => void } | null>(null);
+  readonly request = signal<{
+    text: string;
+    ok: TKey;
+    resolve: (ok: boolean) => void;
+    /** Opzioni tra cui scegliere (dialogo di scelta). */
+    choices?: { id: string; label: TKey }[];
+    selected?: WritableSignal<string>;
+  } | null>(null);
 
   ask(text: string, ok: TKey = 'common.delete'): Promise<boolean> {
     this.request()?.resolve(false);
     return new Promise((resolve) => this.request.set({ text, ok, resolve }));
+  }
+
+  /** Conferma con scelta di un'opzione: restituisce l'id scelto, null se annullato. */
+  choose<T extends string>(text: string, choices: { id: T; label: TKey }[], ok: TKey): Promise<T | null> {
+    this.request()?.resolve(false);
+    const selected = signal<string>(choices[0].id);
+    return new Promise((res) =>
+      this.request.set({ text, ok, choices, selected, resolve: (yes) => res(yes ? (selected() as T) : null) }),
+    );
   }
 }
 
@@ -158,6 +175,16 @@ export class ConfirmService {
   template: `<dialog #dlg class="lt-dialog" (cancel)="close(false)">
     @if (svc.request(); as r) {
       <p class="row gap"><lt-icon name="help" [size]="24" />{{ r.text }}</p>
+      @if (r.choices && r.selected; as sel) {
+        <div class="stack choices">
+          @for (c of r.choices; track c.id) {
+            <label class="lt-check">
+              <input type="radio" name="lt-confirm-choice" [checked]="sel() === c.id" (change)="sel.set(c.id)" />
+              {{ c.label | t }}
+            </label>
+          }
+        </div>
+      }
       <div class="row gap end">
         <button class="lt-btn" (click)="close(false)">{{ 'common.cancel' | t }}</button>
         <button class="lt-btn danger" (click)="close(true)">{{ r.ok | t }}</button>

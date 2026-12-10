@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   Accessory,
+  bagsCatalog,
   BaseProduct,
   Catalog,
   CatalogError,
@@ -24,6 +25,9 @@ import { PRODUCT_ICONS } from '../ui/product-icons.data';
 
 /** Tipo di messaggio della snackbar: decide il colore. */
 export type MessageKind = 'info' | 'success' | 'warning' | 'error';
+
+/** Set di dati di prova: zaini/borse/trolley/cinture o basi di borsa del promemoria tempi. */
+export type DemoSet = 'base' | 'bags';
 
 /** Stato condiviso (dati piccoli: si carica tutto e si tiene in memoria). */
 @Injectable({ providedIn: 'root' })
@@ -128,9 +132,10 @@ export class DataService {
     return (id && this.labById().get(id)?.name) || '';
   }
 
-  /** Sostituisce tutti i dati con il catalogo di prova. */
-  async loadDemo() {
-    if (await this.update(() => demoCatalog())) this.notify(this.i18n.t('common.saved'), 'success');
+  /** Sostituisce tutti i dati con il catalogo di prova scelto. */
+  async loadDemo(set: DemoSet) {
+    const make = set === 'bags' ? bagsCatalog : demoCatalog;
+    if (await this.update(() => make())) this.notify(this.i18n.t('common.saved'), 'success');
   }
 
   notify(text: string, kind: MessageKind = 'info') {
