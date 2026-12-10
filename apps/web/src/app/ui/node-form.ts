@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LabTime } from '@linetime/shared';
+import { LabTime, PART_UNITS, PartUnit } from '@linetime/shared';
 import { TPipe } from '../core/i18n';
 import { IconPicker } from './icon-picker';
 import { TimesEditor } from './times-editor';
@@ -35,7 +35,16 @@ export interface FormNode {
     @if (category()) {
       <p class="muted small">{{ summary() }}</p>
     } @else if (node().times?.length) {
-      <div class="lt-label times-title">{{ 'times.work' | t }}</div>
+      <div class="lt-label times-title">
+        {{ 'times.work' | t }}
+        @if (unit(); as u) {
+          <select class="unit" (change)="unitChange.emit($any($event.target).value)" [attr.aria-label]="'unit.label' | t" [title]="'unit.label' | t">
+            @for (x of units; track x.id) {
+              <option [value]="x.id" [selected]="x.id === u">{{ x.key | t }}</option>
+            }
+          </select>
+        }
+      </div>
       <lt-times-editor [times]="node().times ?? []" (timesChange)="timesChange.emit($event)" />
       <ng-content />
     } @else {
@@ -58,7 +67,12 @@ export interface FormNode {
     .name { font-size: 1.15rem; font-weight: 600; }
     .desc { width: 100%; resize: vertical; }
     p { margin: 0; }
-    .times-title { margin-bottom: -.5rem; }
+    .times-title { margin-bottom: -.5rem; display: flex; align-items: baseline; gap: .3rem; }
+    .unit {
+      border: 0; background: none; color: var(--primary); font: inherit; text-transform: inherit;
+      letter-spacing: inherit; padding: 0; cursor: pointer; text-decoration: underline dotted;
+    }
+    .unit option { color: var(--text); background: var(--surface); text-transform: none; }
     .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; }
     .choice {
       display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: 1.25rem 1rem;
@@ -84,10 +98,14 @@ export class NodeForm {
   /** Spiegazione sotto "Inserisci un tempo" (cosa diventa l'elemento). */
   readonly leafText = input('');
   readonly canAddChild = input(true);
+  /** Unità di misura dei tempi (solo parti): mostra la scelta accanto a "Minutaggio". */
+  readonly unit = input<PartUnit | undefined>();
+  protected readonly units = PART_UNITS.map((u) => ({ id: u, key: `unit.${u}` as const }));
 
   readonly changed = output<void>();
   readonly timesChange = output<LabTime[]>();
   readonly iconChange = output<string | undefined>();
+  readonly unitChange = output<PartUnit>();
   readonly addChild = output<void>();
 
   protected addTime() {

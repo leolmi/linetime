@@ -47,15 +47,27 @@ export interface PartCategory {
   children?: PartCategory[];
 }
 
-/** Parte (nel codice "accessorio", AC) con una sola durata. */
+/**
+ * Unità di misura di una parte, a cui si riferisce il suo tempo:
+ * - `piece`: al pezzo, quantità intera;
+ * - `meter`: al metro (cuciture, piping, bordature), quantità = lunghezza in metri, decimale;
+ * - `lump`: a corpo, una volta per prodotto, senza quantità.
+ */
+export type PartUnit = 'piece' | 'meter' | 'lump';
+
+export const PART_UNITS: PartUnit[] = ['piece', 'meter', 'lump'];
+
+/** Parte (nel codice "accessorio", AC). */
 export interface Accessory {
   id: string;
   name: string;
   description?: string;
   /** Categoria della parte; assente = senza categoria (radice). */
   categoryId?: string;
-  /** Tempi della parte (almeno uno). */
+  /** Tempi della parte (almeno uno), per unità di misura. */
   times: LabTime[];
+  /** Unità di misura dei tempi; assente = al pezzo. */
+  unit?: PartUnit;
   /**
    * Id di prodotti base o nodi a cui l'accessorio si applica
    * (vale per tutte le foglie sottostanti). Vuoto = generico.
@@ -65,6 +77,7 @@ export interface Accessory {
 
 export interface AccessoryUse {
   accessoryId: string;
+  /** Pezzi (intero), metri (decimale) o 1 (a corpo), secondo l'unità della parte. */
   quantity: number;
   /** Laboratorio scelto, se la parte ha più tempi. */
   labId?: string;
@@ -87,6 +100,8 @@ export interface FinishedProduct {
 export interface TimeItem {
   accessoryId: string;
   name: string;
+  /** Unità di misura della parte. */
+  measure: PartUnit;
   quantity: number;
   labId?: string;
   unit: Seconds;

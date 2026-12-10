@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { TimeBreakdown } from '@linetime/shared';
+import { TimeBreakdown, TimeItem } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { TPipe } from '../core/i18n';
+import { PrefsService } from '../core/prefs.service';
 import { Dur } from '../ui/ui';
+import { formatQuantity, unitSuffix } from './times-label';
 
 /** Dettaglio tempi di un prodotto assemblato: base, parti, totale. */
 @Component({
@@ -28,8 +30,8 @@ import { Dur } from '../ui/ui';
         @for (i of times().items; track $index) {
           <tr>
             <td>{{ data.partLabel(i.accessoryId) }}</td>
-            <td class="num mono">{{ i.quantity }}</td>
-            <td class="num mono"><lt-dur [value]="i.unit" /></td>
+            <td class="num mono">{{ qty(i) }}</td>
+            <td class="num mono"><lt-dur [value]="i.unit" />{{ per(i) }}</td>
             <td class="num mono"><lt-dur [value]="i.duration" /></td>
           </tr>
         }
@@ -46,5 +48,9 @@ import { Dur } from '../ui/ui';
 })
 export class TimesTable {
   protected readonly data = inject(DataService);
+  private readonly prefs = inject(PrefsService);
   readonly times = input.required<TimeBreakdown>();
+
+  protected qty = (i: TimeItem) => formatQuantity(i.measure, i.quantity, this.prefs.lang());
+  protected per = (i: TimeItem) => unitSuffix(i.measure);
 }

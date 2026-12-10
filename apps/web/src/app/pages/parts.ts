@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Accessory, categoryPath, LabTime, MAX_DEPTH, PartCategory, PartNodeInput } from '@linetime/shared';
+import { Accessory, categoryPath, LabTime, MAX_DEPTH, PartCategory, PartNodeInput, PartUnit, partUnit } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { I18n, TPipe } from '../core/i18n';
 import { PrefsService } from '../core/prefs.service';
@@ -8,7 +8,7 @@ import { CompatPicker } from '../ui/compat-picker';
 import { DrillList, DrillNode } from '../ui/drill-list';
 import { NodeForm } from '../ui/node-form';
 import { ConfirmService, Icon, newId } from '../ui/ui';
-import { addTime, timesHint, timesRange } from './times-label';
+import { addTime, timesHint, timesRange, unitSuffix } from './times-label';
 
 /** Elemento in modifica: con dei tempi è una parte, senza è una categoria (vuota o con figli). */
 interface PartDraft extends PartNodeInput {
@@ -46,8 +46,8 @@ const focusName = () => setTimeout(() => (document.getElementById('nname') as HT
         @if (draft(); as d) {
           <div class="panel-body pad">
             <lt-node-form [node]="d" [category]="hasChildren()" [summary]="'parts.categoryInfo' | t: counts().parts : counts().cats"
-                          [leafText]="'node.leafPart' | t" [canAddChild]="trail().length < maxDepth"
-                          (changed)="changed()" (timesChange)="setTimes($event)" (addChild)="addChild()">
+                          [leafText]="'node.leafPart' | t" [canAddChild]="trail().length < maxDepth" [unit]="d.unit ?? 'piece'"
+                          (changed)="changed()" (timesChange)="setTimes($event)" (unitChange)="setUnit($event)" (addChild)="addChild()">
               <lt-compat-picker [(targets)]="d.targets" (targetsChange)="changed()" />
             </lt-node-form>
           </div>
@@ -153,11 +153,11 @@ export class PartsPage {
     collect(this.data.partCategories());
     const incomplete = this.i18n.t('products.incomplete');
 
-    const render = (x: { id: string; name: string; description?: string; times?: LabTime[] }, children: DrillNode[] = []): DrillNode => {
+    const render = (x: { id: string; name: string; description?: string; times?: LabTime[]; unit?: PartUnit }, children: DrillNode[] = []): DrillNode => {
       const base = { id: x.id, name: x.name || '…' };
       if (x.times?.length) {
         const hint = [x.description, x.times.length > 1 ? timesHint(x.times, lab, this.prefs.showSeconds(), this.prefs.minutesOnly()) : ''].filter(Boolean).join(' · ');
-        return { ...base, icon: 'extension', time: timesRange(x.times), hint };
+        return { ...base, icon: 'extension', time: timesRange(x.times), per: unitSuffix(x.unit), hint };
       }
       if (children.length) return { ...base, folder: true, hint: x.description, badge: String(countParts(children)), children };
       return { ...base, folder: true, muted: true, icon: 'pending', hint: x.description || incomplete, children: [] };
@@ -215,7 +215,7 @@ export class PartsPage {
 
   private fromPart(a: Accessory): PartDraft {
     const parentId = categoryPath(this.data.partCategories(), a.categoryId).length ? a.categoryId : undefined;
-    return { id: a.id, name: a.name, description: a.description, parentId, times: a.times, targets: a.targets };
+    return { id: a.id, name: a.name, description: a.description, parentId, times: a.times, unit: partUnit(a), targets: a.targets };
   }
 
   private fromCategory(c: PartCategory): PartDraft {
@@ -274,6 +274,13 @@ export class PartsPage {
       this.state.partsPath.set([...path, d.id]);
       this.selId.set(null);
     }
+    this.changed();
+  }
+
+  protected setUnit(unit: PartUnit) {
+    const d = this.draft();
+    if (!d) return;
+    d.unit = unit;
     this.changed();
   }
 

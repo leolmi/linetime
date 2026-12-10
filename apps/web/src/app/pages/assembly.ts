@@ -9,6 +9,7 @@ import {
   CategoryNode,
   chooseLabs,
   computeTimes,
+  effectiveQuantity,
   LabStrategy,
   LabTime,
   FinishedProduct,
@@ -18,18 +19,20 @@ import {
   isLeaf,
   nodeAt,
   PartCategory,
+  partUnit,
   pickTime,
   TimeBreakdown,
 } from '@linetime/shared';
 import { DataService } from '../core/data.service';
 import { I18n, TPipe } from '../core/i18n';
+import { PrefsService } from '../core/prefs.service';
 import { ViewState } from '../core/view-state';
 import { DragPayload, dragging, dropped, endDrag, startDrag } from '../ui/dnd';
 import { DrillList, DrillNode } from '../ui/drill-list';
 import { FinishedList } from '../ui/finished-list';
 import { ProductIconView } from '../ui/product-icons';
 import { ConfirmService, Dur, Icon } from '../ui/ui';
-import { timesRange } from './times-label';
+import { formatQuantity, timesRange, unitSuffix } from './times-label';
 
 type Tab = 'products' | 'parts';
 
@@ -92,16 +95,31 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
                       [class.bad]="!compatible(u.accessoryId)" [title]="partHint(u.accessoryId)">
                     <lt-icon name="drag_indicator" [size]="18" class="muted grip" />
                     <span class="grow">{{ data.partLabel(u.accessoryId) }}</span>
-                    <span class="qty">
-                      <button class="lt-btn icon" (click)="addQty(i, -1)" [disabled]="u.quantity <= 1" [attr.aria-label]="'-'">
-                        <lt-icon name="remove" [size]="16" />
-                      </button>
-                      <span class="mono">{{ u.quantity }}</span>
-                      <button class="lt-btn icon" (click)="addQty(i, 1)" [attr.aria-label]="'+'"><lt-icon name="add" [size]="16" /></button>
-                    </span>
+                    @switch (measure(u)) {
+                      @case ('meter') {
+                        <span class="qty">
+                          <input class="lt-input mono meters" type="number" min="0.01" step="0.05"
+                                 [value]="u.quantity" (change)="setMeters(i, $any($event.target))"
+                                 [attr.aria-label]="'unit.meters' | t" [title]="'unit.meters' | t" />
+                          <span class="muted">m</span>
+                        </span>
+                      }
+                      @case ('lump') {
+                        <span class="qty muted small">{{ 'unit.lump' | t }}</span>
+                      }
+                      @default {
+                        <span class="qty">
+                          <button class="lt-btn icon" (click)="addQty(i, -1)" [disabled]="u.quantity <= 1" [attr.aria-label]="'-'">
+                            <lt-icon name="remove" [size]="16" />
+                          </button>
+                          <span class="mono">{{ u.quantity }}</span>
+                          <button class="lt-btn icon" (click)="addQty(i, 1)" [attr.aria-label]="'+'"><lt-icon name="add" [size]="16" /></button>
+                        </span>
+                      }
+                    }
                     <ng-container *ngTemplateOutlet="labCell; context: { times: data.partById().get(u.accessoryId)?.times, lab: u.labId, row: i }" />
-                    <span class="mono muted unit">× <lt-dur [value]="unit(u)" /></span>
-                    <span class="mono sub"><lt-dur [value]="unit(u) * u.quantity" /></span>
+                    <span class="mono muted unit">@if (measure(u) !== 'lump') {× }<lt-dur [value]="unit(u)" />{{ per(u) }}</span>
+                    <span class="mono sub"><lt-dur [value]="unit(u) * qty(u)" /></span>
                     <button class="lt-btn icon danger" (click)="removeUse(u.accessoryId)" [title]="'common.delete' | t">
                       <lt-icon name="close" [size]="18" />
                     </button>
@@ -201,6 +219,8 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
     .uses li.bad { background: var(--g-danger); }
     .qty { display: inline-flex; align-items: center; gap: .1rem; }
     .qty .mono { min-width: 1.5em; text-align: center; }
+    .qty { min-width: 6.2em; justify-content: center; }
+    .meters { width: 4.6em; padding: .15rem .3rem; text-align: right; }
     .unit { font-size: .8rem; min-width: 4.5em; text-align: right; }
     .sub { min-width: 3.5em; text-align: right; }
     .hint { display: flex; align-items: center; gap: .4rem; font-size: .85rem; margin: .75rem 0 0; }
@@ -220,6 +240,7 @@ export class AssemblyPage {
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   private readonly i18n = inject(I18n);
+  private readonly prefs = inject(PrefsService);
 
   /** Parametro di rotta: id del prodotto assemblato (assente = nuovo). */
   readonly id = input<string>('');
@@ -308,12 +329,19 @@ export class AssemblyPage {
     if (!product || !leafId) return [];
     const used = new Map(this.d().accessories.map((u) => [u.accessoryId, u.quantity]));
     const parts = this.data.accessories().filter((a) => isApplicable(a, product, leafId));
+    const badge = (a: Accessory) => {
+      const q = used.get(a.id);
+      if (q === undefined) return undefined;
+      const unit = partUnit(a);
+      return unit === 'lump' ? '✓' : unit === 'meter' ? formatQuantity(unit, q, this.prefs.lang()) : `× ${q}`;
+    };
     const partNode = (a: Accessory): DrillNode => ({
       id: a.id,
       name: a.name,
       icon: 'extension',
       time: timesRange(a.times),
-      badge: used.has(a.id) ? `× ${used.get(a.id)}` : undefined,
+      per: unitSuffix(partUnit(a)),
+      badge: badge(a),
       hint: a.description,
       drag: { kind: 'part', id: a.id },
     });
@@ -341,6 +369,11 @@ export class AssemblyPage {
   }
 
   protected unit = (u: AccessoryUse) => pickTime(this.data.partById().get(u.accessoryId)?.times, u.labId)?.time ?? 0;
+  /** Unità di misura della parte di una riga. */
+  protected measure = (u: AccessoryUse) => partUnit(this.data.partById().get(u.accessoryId));
+  protected per = (u: AccessoryUse) => unitSuffix(this.measure(u));
+  /** Quantità che conta nel calcolo (a corpo = 1). */
+  protected qty = (u: AccessoryUse) => effectiveQuantity(this.data.partById().get(u.accessoryId), u.quantity);
 
   /** Laboratorio effettivo di una riga (senza scelta valida vale il primo tempo). */
   protected pickLab = (times: LabTime[], lab?: string) => pickTime(times, lab)?.labId;
@@ -427,10 +460,13 @@ export class AssemblyPage {
     if (n.drag?.kind === 'part') this.addPart(n.drag.id);
   }
 
+  /** Aggiunge una parte (1 pezzo, 1 metro o a corpo); di nuovo: un pezzo in più, mentre metri e a corpo restano. */
   private addPart(id: string) {
     if (!this.compatible(id)) return;
+    const unit = partUnit(this.data.partById().get(id));
     this.d.update((d) => {
       const has = d.accessories.some((u) => u.accessoryId === id);
+      if (has && unit !== 'piece') return d;
       return {
         ...d,
         accessories: has
@@ -445,6 +481,16 @@ export class AssemblyPage {
       ...d,
       accessories: d.accessories.map((u, j) => (j === i ? { ...u, quantity: Math.max(1, u.quantity + delta) } : u)),
     }));
+  }
+
+  /** Lunghezza in metri di una riga (al metro), al millimetro; un valore non valido rimette quello di prima. */
+  protected setMeters(i: number, input: HTMLInputElement) {
+    const quantity = Math.round(input.valueAsNumber * 1000) / 1000;
+    if (!(quantity > 0)) {
+      input.value = String(this.d().accessories[i].quantity);
+      return;
+    }
+    this.d.update((d) => ({ ...d, accessories: d.accessories.map((u, j) => (j === i ? { ...u, quantity } : u)) }));
   }
 
   protected removeUse(id: string) {

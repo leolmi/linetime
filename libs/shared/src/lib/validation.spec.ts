@@ -53,4 +53,14 @@ describe('validation', () => {
     expect(validateFinishedProduct(fp, product, acc)).toEqual(['leafId', 'quantity:a1']);
     expect(validateFinishedProduct({ ...fp, leafId: 'l1', accessories: [] }, product, acc)).toEqual([]);
   });
+
+  it('accetta metri decimali solo per le parti al metro', () => {
+    const acc = [
+      { id: 'p', name: 'P', times: [{ time: 60 }], targets: [] },
+      { id: 'm', name: 'M', times: [{ time: 60 }], unit: 'meter' as const, targets: [] },
+    ];
+    const fp = { id: 'f', name: 'F', productId: 'p1', leafId: 'l1', accessories: [{ accessoryId: 'p', quantity: 1.5 }, { accessoryId: 'm', quantity: 1.5 }] };
+    expect(validateFinishedProduct(fp, product, acc)).toEqual(['quantity:p']);
+    expect(validateAccessory({ ...acc[0], unit: 'yard' as never })).toEqual(['unit']);
+  });
 });

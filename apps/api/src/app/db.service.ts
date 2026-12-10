@@ -36,6 +36,7 @@ const accessorySchema = new Schema<Doc<Accessory>>(
     name: { type: String, required: true },
     description: String,
     times: { type: Schema.Types.Mixed, required: true },
+    unit: String,
     targets: { type: [String], index: true },
   },
   opts,

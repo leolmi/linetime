@@ -4,6 +4,7 @@ import {
   CategoryNode,
   FinishedProduct,
   LabTime,
+  PartUnit,
   Seconds,
   TimeBreakdown,
 } from './model';
@@ -65,6 +66,20 @@ export function pickTime(times: LabTime[] | undefined, labId?: string): LabTime 
   return times?.find((t) => labId && t.labId === labId) ?? times?.[0];
 }
 
+/** Unità di misura di una parte (assente = al pezzo). */
+export const partUnit = (a: Pick<Accessory, 'unit'> | undefined): PartUnit => a?.unit ?? 'piece';
+
+/** Quantità che conta nel calcolo: a corpo vale sempre 1, qualunque cosa sia salvata. */
+export const effectiveQuantity = (a: Pick<Accessory, 'unit'> | undefined, quantity: number): number =>
+  partUnit(a) === 'lump' ? 1 : quantity;
+
+/** True se la quantità è valida per l'unità: pezzi interi ≥ 1, metri > 0, a corpo qualsiasi. */
+export function isValidQuantity(unit: PartUnit, quantity: unknown): boolean {
+  if (unit === 'lump') return true;
+  if (typeof quantity !== 'number' || !Number.isFinite(quantity)) return false;
+  return unit === 'meter' ? quantity > 0 : Number.isInteger(quantity) && quantity >= 1;
+}
+
 /** True se l'accessorio è generico o mirato al prodotto o a un nodo del percorso della foglia. */
 export function isApplicable(
   accessory: Accessory,
@@ -91,13 +106,15 @@ export function computeTimes(
     if (!acc) throw new Error(`Accessorio ${use.accessoryId} non trovato`);
     const t = pickTime(acc.times, use.labId);
     const unit = t?.time ?? 0;
+    const quantity = effectiveQuantity(acc, use.quantity);
     return {
       accessoryId: acc.id,
       name: acc.name,
-      quantity: use.quantity,
+      measure: partUnit(acc),
+      quantity,
       ...(t?.labId ? { labId: t.labId } : {}),
       unit,
-      duration: unit * use.quantity,
+      duration: unit * quantity,
     };
   });
   const baseTime = pickTime(leaf.times, fp.baseLabId);
@@ -131,7 +148,7 @@ export function chooseLabs(
   if (!leaf) return fp;
   const byId = new Map(accessories.map((a) => [a.id, a]));
   const rows: LabTime[][] = [leaf.times ?? [], ...fp.accessories.map((u) => byId.get(u.accessoryId)?.times ?? [])];
-  const qty = [1, ...fp.accessories.map((u) => u.quantity)];
+  const qty = [1, ...fp.accessories.map((u) => effectiveQuantity(byId.get(u.accessoryId), u.quantity))];
 
   // miglior tempo di ogni riga tra i laboratori ammessi (null = tutti)
   const pick = (row: LabTime[], allowed: Set<string> | null) => {

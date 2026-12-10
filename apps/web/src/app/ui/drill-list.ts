@@ -13,6 +13,8 @@ export interface DrillNode {
   productIcon?: string;
   /** Tempo a destra: un valore o un intervallo (secondi). */
   time?: { min: number; max: number };
+  /** Suffisso del tempo, es. "/m" per le parti al metro. */
+  per?: string;
   badge?: string;
   hint?: string;
   /** Elemento incompleto: mostrato attenuato. */
@@ -62,7 +64,7 @@ export interface DrillNode {
             }
             <span class="grow name">{{ n.name }}</span>
             @if (n.badge) { <span class="badge">{{ n.badge }}</span> }
-            @if (n.time; as tm) { <lt-dur class="mono small muted" [value]="tm.min" [max]="tm.max" /> }
+            @if (n.time; as tm) { <span class="mono small muted"><lt-dur [value]="tm.min" [max]="tm.max" />{{ n.per }}</span> }
             @if (n.folder) { <lt-icon name="chevron_right" [size]="18" class="muted" /> }
             @else if (n.drag) { <lt-icon name="drag_indicator" [size]="18" class="muted grip" /> }
           </button>

@@ -1,4 +1,14 @@
-import { formatDurationUnits, LabTime } from '@linetime/shared';
+import { formatDurationUnits, LabTime, PartUnit } from '@linetime/shared';
+
+/** Suffisso dei tempi negli elenchi: "/m" per le parti al metro, niente per le altre. */
+export const unitSuffix = (unit?: PartUnit) => (unit === 'meter' ? '/m' : '');
+
+/** Quantità leggibile: "2", "1,20 m", "—" (a corpo). */
+export function formatQuantity(unit: PartUnit | undefined, quantity: number, locale: string): string {
+  if (unit === 'lump') return '—';
+  if (unit === 'meter') return quantity.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + ' m';
+  return String(quantity);
+}
 
 /** Intervallo dei tempi per gli elenchi: un solo valore, oppure min–max con più laboratori. */
 export function timesRange(times: LabTime[] | undefined): { min: number; max: number } | undefined {

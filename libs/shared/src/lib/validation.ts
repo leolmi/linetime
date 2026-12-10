@@ -1,5 +1,5 @@
-import { Accessory, BaseProduct, CategoryNode, FinishedProduct, LabTime } from './model';
-import { isLeaf, nodeAt } from './times';
+import { Accessory, BaseProduct, CategoryNode, FinishedProduct, LabTime, PART_UNITS } from './model';
+import { isLeaf, isValidQuantity, nodeAt, partUnit } from './times';
 
 export const MAX_DEPTH = 5;
 
@@ -72,6 +72,7 @@ export function validateAccessory(a: Accessory): string[] {
   if (!Array.isArray(a?.times) || !a.times.length) errors.push('times');
   else errors.push(...validateTimes(a.times, 'part'));
   if (!Array.isArray(a?.targets) || a.targets.some((t) => !isText(t))) errors.push('targets');
+  if (a?.unit !== undefined && !PART_UNITS.includes(a.unit)) errors.push('unit');
   return errors;
 }
 
@@ -92,7 +93,7 @@ export function validateFinishedProduct(
     const acc = byId.get(use.accessoryId);
     if (!acc) errors.push(`accessory:${use.accessoryId}`);
     else if (use.labId && !acc.times.some((t) => t.labId === use.labId)) errors.push(`lab:${use.accessoryId}`);
-    if (!Number.isInteger(use.quantity) || use.quantity < 1) errors.push(`quantity:${use.accessoryId}`);
+    if (!isValidQuantity(partUnit(acc), use.quantity)) errors.push(`quantity:${use.accessoryId}`);
   }
   return errors;
 }

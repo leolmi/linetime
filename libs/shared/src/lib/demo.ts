@@ -1,4 +1,4 @@
-import { Accessory, FinishedProduct, Lab, LabTime, PartCategory } from './model';
+import { Accessory, FinishedProduct, Lab, LabTime, PartCategory, PartUnit } from './model';
 import { Catalog } from './catalog';
 
 /** Dati di prova (zaino, borsa, trolley, cintura): tempi verosimili ma non reali. */
@@ -17,7 +17,7 @@ const BAULETTO = 'demo-borsa-bauletto';
 const TROLLEY = 'demo-trolley';
 const CINTURA = 'demo-cintura';
 
-type Unit = 'a coppia' | 'al pezzo' | 'a coppia di alette' | 'al set';
+type Unit = 'a coppia' | 'al pezzo' | 'a coppia di alette' | 'al set' | 'al metro';
 /** [id, parte, variante, unità, descrizione, minuti, compatibilità (vuoto = generica)] */
 type Row = [string, string, string, Unit, string, number, string[]];
 
@@ -85,8 +85,8 @@ const rows: Row[] = [
   ['p20b', 'Fibbia', 'B A placca / automatica', 'al pezzo', 'Placca a incastro o fibbia a cricchetto senza fori, con morsetto interno.', 6, [CINTURA]],
   ['p21a', 'Passanti', 'A Passante fisso', 'al pezzo', 'Anello in pelle cucito nel risvolto della fibbia.', 3, [CINTURA]],
   ['p21b', 'Passanti', 'B Passante mobile', 'al pezzo', 'Anello chiuso a parte, libero di scorrere sul nastro.', 4, [CINTURA]],
-  ['p22a', 'Rifinitura bordo', 'A Tinto a costa', 'al pezzo', 'Bordi rifilati, levigati e tinti in più mani.', 8, [CINTURA]],
-  ['p22b', 'Rifinitura bordo', 'B Rimboccato e cucito', 'al pezzo', 'Bordi scarniti, rimboccati e ribattuti con impuntura perimetrale.', 14, [CINTURA]],
+  ['p22a', 'Rifinitura bordo', 'A Tinto a costa', 'al metro', 'Bordi rifilati, levigati e tinti in più mani.', 3.5, [CINTURA]],
+  ['p22b', 'Rifinitura bordo', 'B Rimboccato e cucito', 'al metro', 'Bordi scarniti, rimboccati e ribattuti con impuntura perimetrale.', 6, [CINTURA]],
 
   ['p23a', 'Personalizzazione', 'A Impressione a caldo', 'al pezzo', 'Logo o iniziali impressi a caldo sulla pelle.', 3, []],
   ['p23b', 'Personalizzazione', 'B Targhetta metallica', 'al pezzo', 'Targhetta con logo fissata con viti o rivetti.', 5, []],
@@ -117,14 +117,24 @@ const twoLabs = new Set(['p01c', 'p04b', 'p06b', 'p10b', 'p17b', 'p22b']);
 const partTimes = (id: string, minutes: number): LabTime[] =>
   twoLabs.has(id) ? twoLabTimes(minutes) : [{ time: min(minutes) }];
 
-const parts: Accessory[] = rows.map(([id, , variant, unit, text, minutes, targets]) => ({
-  id: `demo-${id}`,
-  name: variant,
-  description: `${unit[0].toUpperCase()}${unit.slice(1)}. ${text}`,
-  categoryId: groupId(id),
-  times: partTimes(id, minutes),
-  targets,
-}));
+/** Parti che entrano una volta sola nel prodotto (a corpo): schienale, fascia, fondo, ruote, maniglione. */
+const lump = new Set(['p06', 'p07', 'p08', 'p17', 'p18']);
+const partUnitOf = (id: string, unit: Unit): PartUnit | undefined =>
+  unit === 'al metro' ? 'meter' : lump.has(id.slice(0, 3)) ? 'lump' : undefined;
+
+const parts: Accessory[] = rows.map(([id, , variant, unit, text, minutes, targets]) => {
+  const measure = partUnitOf(id, unit);
+  return {
+    id: `demo-${id}`,
+    name: variant,
+    // l'unità "a coppia" / "al set" resta scritta: dice cosa conta come un pezzo
+    description: unit.startsWith('a coppia') || unit === 'al set' ? `${unit[0].toUpperCase()}${unit.slice(1)}. ${text}` : text,
+    categoryId: groupId(id),
+    times: partTimes(id, minutes),
+    ...(measure ? { unit: measure } : {}),
+    targets,
+  };
+});
 
 /** Categorie nell'ordine delle righe: ogni categoria raccoglitrice compare alla sua prima parte. */
 const partCategories: PartCategory[] = [];
@@ -250,6 +260,6 @@ export const demoCatalog = (): Catalog => ({
       ['p02c', 1], ['p04a', 1], ['p07b', 1], ['p08c', 1], ['p10b', 1],
       ['p13a', 2], ['p15a', 2], ['p17b', 1], ['p18b', 1], ['p19a', 4],
     ]),
-    fp('cintura', 'Cintura classica 35 mm', 'CI-35', CINTURA, `${CINTURA}-classica`, [['p20a', 1], ['p21a', 1], ['p22a', 1], ['p23a', 1]]),
+    fp('cintura', 'Cintura classica 35 mm', 'CI-35', CINTURA, `${CINTURA}-classica`, [['p20a', 1], ['p21a', 1], ['p22a', 2.3], ['p23a', 1]]),
   ],
 });

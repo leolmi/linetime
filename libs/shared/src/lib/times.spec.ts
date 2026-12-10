@@ -1,5 +1,15 @@
 import { Accessory, BaseProduct, FinishedProduct } from './model';
-import { chooseLabs, computeTimes, durationParts, formatDuration, formatDurationUnits, isApplicable, leaves, parseDuration } from './times';
+import {
+  chooseLabs,
+  computeTimes,
+  durationParts,
+  formatDuration,
+  formatDurationUnits,
+  isApplicable,
+  isValidQuantity,
+  leaves,
+  parseDuration,
+} from './times';
 
 const product: BaseProduct = {
   id: 'p1',
@@ -52,6 +62,26 @@ describe('times', () => {
     expect(t.base).toBe(5400);
     expect(t.items.map((i) => i.duration)).toEqual([1200, 900]);
     expect(t.total).toBe(7500);
+  });
+
+  it('moltiplica per i metri e conta una volta le parti a corpo', () => {
+    const parts: Accessory[] = [
+      { id: 'm', name: 'Piping', times: [{ time: 420 }], unit: 'meter', targets: [] },
+      { id: 'c', name: 'Fodera', times: [{ time: 600 }], unit: 'lump', targets: [] },
+    ];
+    const fp: FinishedProduct = {
+      id: 'f', name: 'F', productId: 'p1', leafId: 'l1',
+      accessories: [{ accessoryId: 'm', quantity: 2.5 }, { accessoryId: 'c', quantity: 3 }],
+    };
+    const t = computeTimes(fp, product, parts);
+    expect(t.items.map((i) => [i.measure, i.quantity, i.duration])).toEqual([['meter', 2.5, 1050], ['lump', 1, 600]]);
+    expect(t.total).toBe(3600 + 1050 + 600);
+  });
+
+  it('controlla la quantità secondo l\'unità', () => {
+    expect([isValidQuantity('piece', 2), isValidQuantity('piece', 1.5), isValidQuantity('piece', 0)]).toEqual([true, false, false]);
+    expect([isValidQuantity('meter', 0.35), isValidQuantity('meter', 0), isValidQuantity('meter', NaN)]).toEqual([true, false, false]);
+    expect(isValidQuantity('lump', 0)).toBe(true);
   });
 
   it('sceglie i laboratori: tempo minore o meno laboratori', () => {

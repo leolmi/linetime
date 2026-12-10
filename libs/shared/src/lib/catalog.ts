@@ -1,5 +1,5 @@
-import { Accessory, BaseProduct, CategoryNode, FinishedProduct, Lab, LabTime, PartCategory } from './model';
-import { leaves } from './times';
+import { Accessory, BaseProduct, CategoryNode, FinishedProduct, Lab, LabTime, PartCategory, PartUnit } from './model';
+import { leaves, partUnit } from './times';
 import { allNodes, MAX_DEPTH, validateAccessory, validateFinishedProduct, validateProduct } from './validation';
 
 /** Tutti i dati dell'utente: è il contenuto del file locale. */
@@ -78,6 +78,8 @@ export function cleanAccessory(body: Partial<Accessory>, id: string): Accessory 
     ...(body?.description ? { description: String(body.description) } : {}),
     ...(typeof body?.categoryId === 'string' && body.categoryId ? { categoryId: body.categoryId } : {}),
     times: cleanTimes(body?.times),
+    // al pezzo è il valore predefinito: si salva solo un'unità diversa
+    ...(body?.unit && body.unit !== 'piece' ? { unit: body.unit } : {}),
     targets: Array.isArray(body?.targets) ? [...new Set(body.targets)] : [],
   };
 }
@@ -115,6 +117,20 @@ const pullTargets = (accessories: Accessory[], removed: Set<string>) =>
   removed.size
     ? accessories.map((a) => (a.targets.some((t) => removed.has(t)) ? { ...a, targets: a.targets.filter((t) => !removed.has(t)) } : a))
     : accessories;
+
+/**
+ * Adegua le quantità dei prodotti finiti all'unità della parte: a corpo → 1,
+ * al pezzo → intero (almeno 1); al metro va bene qualsiasi valore positivo.
+ */
+function fitUses(finished: FinishedProduct[], acc: Accessory): FinishedProduct[] {
+  const unit = partUnit(acc);
+  const fit = (q: number) => (unit === 'lump' ? 1 : unit === 'piece' ? Math.max(1, Math.round(q)) : q);
+  return finished.map((f) =>
+    f.accessories.some((u) => u.accessoryId === acc.id && fit(u.quantity) !== u.quantity)
+      ? { ...f, accessories: f.accessories.map((u) => (u.accessoryId === acc.id ? { ...u, quantity: fit(u.quantity) } : u)) }
+      : f,
+  );
+}
 
 const inUse = (items: { name: string }[]) => {
   if (items.length) throw new CatalogError('in-use', items.map((f) => f.name));
@@ -156,7 +172,7 @@ export function saveAccessory(catalog: Catalog, body: Accessory): { catalog: Cat
   check(validateAccessory(acc));
   checkLabs(catalog, [acc.times]);
   if (acc.categoryId && !categoryIds(catalog.partCategories).has(acc.categoryId)) check(['categoryId']);
-  return { catalog: { ...catalog, accessories: upsert(catalog.accessories, acc) }, saved: acc };
+  return { catalog: { ...catalog, accessories: upsert(catalog.accessories, acc), finished: fitUses(catalog.finished, acc) }, saved: acc };
 }
 
 export function deleteAccessory(catalog: Catalog, id: string): Catalog {
@@ -252,6 +268,8 @@ export interface PartNodeInput {
   /** Categoria che lo contiene (assente = radice). */
   parentId?: string;
   times: LabTime[];
+  /** Unità di misura dei tempi (solo per le parti; assente = al pezzo). */
+  unit?: PartUnit;
   targets: string[];
 }
 
@@ -291,7 +309,7 @@ export function savePartNode(catalog: Catalog, body: PartNodeInput): Catalog {
     const acc = cleanAccessory({ ...body, categoryId: parentId, description }, id);
     check(validateAccessory(acc));
     checkLabs(c, [acc.times]);
-    return { ...c, accessories: upsert(c.accessories, acc) };
+    return { ...c, accessories: upsert(c.accessories, acc), finished: fitUses(c.finished, acc) };
   }
 
   let c = catalog;
@@ -318,7 +336,10 @@ export function savePartNode(catalog: Catalog, body: PartNodeInput): Catalog {
 
 export function saveFinished(catalog: Catalog, body: FinishedProduct): { catalog: Catalog; saved: FinishedProduct } {
   if (body.id) existing(catalog.finished, body.id);
-  const fp = cleanFinished(body, body.id || newId());
+  const clean = cleanFinished(body, body.id || newId());
+  // le parti a corpo entrano sempre una volta sola
+  const lump = new Set(catalog.accessories.filter((a) => partUnit(a) === 'lump').map((a) => a.id));
+  const fp = { ...clean, accessories: clean.accessories.map((u) => (lump.has(u.accessoryId) ? { ...u, quantity: 1 } : u)) };
   const product = catalog.products.find((p) => p.id === fp.productId);
   check(validateFinishedProduct(fp, product, catalog.accessories));
   return { catalog: { ...catalog, finished: upsert(catalog.finished, fp) }, saved: fp };

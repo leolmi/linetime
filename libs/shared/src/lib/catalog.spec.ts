@@ -81,6 +81,19 @@ describe('catalog', () => {
     expect(code(() => deleteAccessory(catalog, accId))).toEqual(['in-use', 'Sedia S']);
   });
 
+  it('cambiando unità adegua le quantità dei prodotti finiti', () => {
+    const { catalog, accId, fpId } = seed();
+    const qty = (c: Catalog) => c.finished.find((f) => f.id === fpId)!.accessories[0].quantity;
+    const part = catalog.accessories.find((a) => a.id === accId)!;
+    const lump = saveAccessory(catalog, { ...part, unit: 'lump' });
+    expect(lump.saved.unit).toBe('lump');
+    expect(qty(lump.catalog)).toBe(1);
+    const meter = saveAccessory(catalog, { ...part, unit: 'meter' });
+    expect(qty(meter.catalog)).toBe(2);
+    // al pezzo non si salva (è il predefinito)
+    expect('unit' in saveAccessory(catalog, { ...part, unit: 'piece' }).saved).toBe(false);
+  });
+
   it('legge file parziali', () => {
     expect(parseCatalog('{"products":[]}')).toEqual(emptyCatalog());
     expect(parseCatalog('null')).toEqual(emptyCatalog());

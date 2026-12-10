@@ -1,4 +1,4 @@
-import { Accessory, BaseProduct, CategoryNode, FinishedProduct, Lab, LabTime, PartCategory } from './model';
+import { Accessory, BaseProduct, CategoryNode, FinishedProduct, Lab, LabTime, PartCategory, PartUnit } from './model';
 import { Catalog } from './catalog';
 
 /**
@@ -67,11 +67,13 @@ const products: BaseProduct[] = [
   },
 ];
 
-/** [id, nome, minuti, compatibilità (vuoto = generica), descrizione?] */
+/** [id, nome, minuti (per unità), compatibilità (vuoto = generica), descrizione?] */
 type Row = [string, string, number, string[], string?];
 interface Group {
   id: string;
   name: string;
+  /** Unità di misura delle parti del gruppo (assente = al pezzo). */
+  unit?: PartUnit;
   rows?: Row[];
   children?: Group[];
 }
@@ -89,22 +91,25 @@ const groups: Group[] = [
       {
         id: 'bordi',
         name: 'Cuciture e bordi',
+        // minuti per metro di cucitura o di bordo, manipolazione compresa
+        unit: 'meter',
         rows: [
-          ['c01', 'Costola', 12, []],
-          ['c02', 'Cucito rigirato', 8, []],
-          ['c03', 'Con piping', 14, []],
-          ['c04', 'Taglio vivo', 6, []],
-          ['c05', 'Bordato', 11, []],
-          ['c06', 'Risvoltato', 10, []],
-          ['c07', 'Cucito aperto', 7, []],
-          ['c08', 'Cucito aperto e ricucito', 9, []],
-          ['c09', 'Sottoposto o sormonto', 8, []],
-          ['c10', 'Bordatura alla francese', 13, []],
+          ['c01', 'Costola', 9, [], 'Striscia di costola preparata e cucita tra i pezzi.'],
+          ['c02', 'Cucito rigirato', 4, [], 'Cucito al rovescio e rivoltato.'],
+          ['c03', 'Con piping', 7, [], 'Cordoncino rivestito preparato e inserito nella cucitura.'],
+          ['c04', 'Taglio vivo', 6, [], 'Bordo a vista: rifilatura e tinta a costa in più mani.'],
+          ['c05', 'Bordato', 6, [], 'Bordo chiuso con nastro o striscia bordatrice.'],
+          ['c06', 'Risvoltato', 8, [], 'Bordo scarnito, incollato e ripiegato.'],
+          ['c07', 'Cucito aperto', 3, [], 'Cucitura semplice con margini aperti.'],
+          ['c08', 'Cucito aperto e ricucito', 5, [], 'Margini aperti e ribattuti con una seconda cucitura.'],
+          ['c09', 'Sottoposto o sormonto', 4, [], 'Un pezzo sovrapposto all\'altro e cucito a vista.'],
+          ['c10', 'Bordatura alla francese', 9, [], 'Striscia ripiegata sul bordo e cucita in due passate.'],
         ],
       },
       {
         id: 'montaggio',
         name: 'Montaggio',
+        unit: 'lump',
         rows: [
           ['c11', 'Montaggio in forma', 15, []],
           ['c12', 'Montaggio in cerniera', 12, [MINAUDIERE, CLUTCH, BRIEFCASE]],
@@ -113,6 +118,7 @@ const groups: Group[] = [
       {
         id: 'fodere',
         name: 'Fodere',
+        unit: 'lump',
         rows: [
           ['c13', 'Fodera a sacchetto', 10, []],
           ['c14', 'Fodera in piano', 14, []],
@@ -229,6 +235,7 @@ const toCategories = (list: Group[]): PartCategory[] =>
         ...(description ? { description } : {}),
         categoryId: id,
         times: twoLabs.has(pid) ? twoLabTimes(m) : [{ time: min(m) }],
+        ...(g.unit ? { unit: g.unit } : {}),
         targets,
       });
     }
@@ -252,7 +259,10 @@ const fp = (
   accessories: uses.map(([p, quantity]) => ({ accessoryId: `demo-${p}`, quantity })),
 });
 
-/** Catalogo di prova: le 9 basi di borsa, costruzioni e accessori, alcuni prodotti finiti. */
+/**
+ * Catalogo di prova: le 9 basi di borsa, costruzioni e accessori, alcuni prodotti finiti.
+ * Le cuciture e i bordi (c01-c10) sono in metri, stimati sulle misure tipiche della taglia.
+ */
 export const bagsCatalog = (): Catalog => ({
   products,
   accessories: parts,
@@ -260,30 +270,30 @@ export const bagsCatalog = (): Catalog => ({
   labs,
   finished: [
     fp('shopper', 'Shopper in tela e cuoio', 'TS-M1', TOTE, `${TOTE}-m`, [
-      ['c04', 1], ['c13', 1], ['a01', 1], ['a10', 1], ['a21', 1], ['a27', 1], ['a36', 1],
+      ['c04', 2.4], ['c13', 1], ['a01', 1], ['a10', 1], ['a21', 1], ['a27', 1], ['a36', 1],
     ]),
     fp('secchiello', 'Secchiello con coulisse', 'BK-S1', BUCKET, `${BUCKET}-s`, [
-      ['c02', 1], ['c13', 1], ['a02', 1], ['a07', 1], ['a28', 1], ['a29', 2], ['a23', 1],
+      ['c02', 1.1], ['c13', 1], ['a02', 1], ['a07', 1], ['a28', 1], ['a29', 2], ['a23', 1],
     ]),
     fp('zaino', 'Zaino city in pelle', 'ZP-M1', ZAINO, `${ZAINO}-m`, [
-      ['c01', 1], ['c14', 1], ['a01', 1], ['a17', 1], ['a14', 1], ['a20', 1], ['a24', 1],
+      ['c01', 2.2], ['c14', 1], ['a01', 1], ['a17', 1], ['a14', 1], ['a20', 1], ['a24', 1],
       ['a25', 2], ['a35', 1], ['a37', 1],
     ]),
     fp('hobo', 'Hobo morbida', 'HB-L1', HOBO, `${HOBO}-l`, [
-      ['c08', 1], ['c13', 1], ['a12', 1], ['a32', 2], ['a23', 1], ['a25', 1],
+      ['c08', 1.6], ['c13', 1], ['a12', 1], ['a32', 2], ['a23', 1], ['a25', 1],
     ]),
     fp('boston', 'Boston da viaggio', 'DB-L1', DUFFLE, `${DUFFLE}-l`, [
-      ['c03', 1], ['c14', 1], ['a02', 1], ['a13', 1], ['a04', 1], ['a08', 1], ['a22', 1],
+      ['c03', 2.8], ['c14', 1], ['a02', 1], ['a13', 1], ['a04', 1], ['a08', 1], ['a22', 1],
       ['a24', 1], ['a25', 2], ['a35', 1], ['a37', 1],
     ]),
     fp('postina', 'Postina con patta', 'MS-M1', MESSENGER, `${MESSENGER}-m`, [
-      ['c05', 1], ['c14', 1], ['a01', 1], ['a03', 1], ['a19', 1], ['a30', 2], ['a33', 2], ['a36', 1],
+      ['c05', 1.9], ['c14', 1], ['a01', 1], ['a03', 1], ['a19', 1], ['a30', 2], ['a33', 2], ['a36', 1],
     ]),
     fp('pouchette', 'Pouchette con passamano', 'CL-S1', CLUTCH, `${CLUTCH}-s`, [
-      ['c06', 1], ['c15', 1], ['a09', 1], ['a25', 1], ['a26', 1], ['a38', 1],
+      ['c06', 0.9], ['c15', 1], ['a09', 1], ['a25', 1], ['a26', 1], ['a38', 1],
     ]),
     fp('cartella', 'Cartella in cuoio', 'BC-M1', BRIEFCASE, `${BRIEFCASE}-m`, [
-      ['c10', 1], ['c11', 1], ['c14', 1], ['a02', 1], ['a15', 1], ['a04', 1], ['a08', 1],
+      ['c10', 2.6], ['c11', 1], ['c14', 1], ['a02', 1], ['a15', 1], ['a04', 1], ['a08', 1],
       ['a24', 1], ['a31', 2], ['a34', 1], ['a35', 1],
     ]),
     fp('minaudiere', 'Minaudiere gioiello', 'MN-01', MINAUDIERE, MINAUDIERE, [
