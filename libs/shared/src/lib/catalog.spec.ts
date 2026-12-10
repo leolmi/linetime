@@ -1,6 +1,7 @@
 import {
   Catalog,
   CatalogError,
+  cleanFinished,
   deleteAccessory,
   deleteFinished,
   deleteProduct,
@@ -152,5 +153,18 @@ describe('savePartNode', () => {
     c = savePartNode(c, { id: 'x', name: 'X', description: 'd', parentId: 'g', times: [], targets: [] });
     expect(c.accessories).toEqual([]);
     expect(c.partCategories).toEqual([{ id: 'g', name: 'Gruppo', children: [{ id: 'x', name: 'X', description: 'd' }] }]);
+  });
+});
+
+describe('foto del prodotto assemblato', () => {
+  const base = { name: 'X', productId: 'p', leafId: 'l', accessories: [] };
+  it('tiene una data URL valida', () => {
+    const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    expect(cleanFinished({ ...base, image }, 'f').image).toBe(image);
+  });
+  it('scarta valori non validi o troppo grandi', () => {
+    expect(cleanFinished({ ...base, image: 'http://x/y.jpg' }, 'f')).not.toHaveProperty('image');
+    expect(cleanFinished({ ...base, image: 'data:text/html;base64,AAAA' }, 'f')).not.toHaveProperty('image');
+    expect(cleanFinished({ ...base, image: 'data:image/png;base64,' + 'A'.repeat(1_600_000) }, 'f')).not.toHaveProperty('image');
   });
 });

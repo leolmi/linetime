@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { AppModule } from './app/app.module';
 import { config } from './app/config';
@@ -13,7 +14,9 @@ for (const file of ['apps/api/.env', '.env']) {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // le foto dei prodotti viaggiano nel JSON (data URL): oltre il limite predefinito di 100kb
+  app.useBodyParser('json', { limit: '2mb' });
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
   const origins = config().corsOrigins;

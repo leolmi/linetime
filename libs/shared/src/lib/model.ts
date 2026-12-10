@@ -89,6 +89,10 @@ export interface FinishedProduct {
   name: string;
   code?: string;
   notes?: string;
+  /** Stagione (testo libero, es. "PE 2027"). */
+  season?: string;
+  /** Foto del prodotto: data URL JPEG già ritagliata e ridimensionata. */
+  image?: string;
   productId: string;
   /** Foglia scelta: un nodo dell'albero o il prodotto base stesso. */
   leafId: string;

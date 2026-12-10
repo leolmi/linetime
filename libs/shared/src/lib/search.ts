@@ -62,7 +62,7 @@ export function categoryPath(categories: PartCategory[], id: string | undefined)
 /** Testo in cui cercare per un prodotto finito. */
 function haystack(fp: FinishedProduct, catalog: Catalog, parts: Map<string, Accessory>): string[] {
   const product = catalog.products.find((p) => p.id === fp.productId);
-  const texts = [fp.name, fp.code ?? '', fp.notes ?? ''];
+  const texts = [fp.name, fp.code ?? '', fp.notes ?? '', fp.season ?? ''];
   if (product) texts.push(product.name, ...(findPath(product, fp.leafId) ?? []).map((n) => n.name));
   for (const use of fp.accessories) {
     const part = parts.get(use.accessoryId);
@@ -71,12 +71,29 @@ function haystack(fp: FinishedProduct, catalog: Catalog, parts: Map<string, Acce
   return texts.flatMap(words).map(stem);
 }
 
-/** Prodotti finiti che soddisfano la ricerca (tutti se la ricerca è vuota). */
-export function searchFinished(catalog: Catalog, query: string): FinishedProduct[] {
+/** Filtro stagione: nessun filtro (`undefined`), una stagione, oppure `''` = senza stagione. */
+export type SeasonFilter = string | undefined;
+
+/** Stagioni usate nei prodotti finiti, distinte (senza badare a maiuscole) e in ordine. */
+export function seasonsOf(finished: FinishedProduct[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const fp of finished) {
+    const s = fp.season?.trim();
+    if (s && !byKey.has(s.toLowerCase())) byKey.set(s.toLowerCase(), s);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+const sameSeason = (fp: FinishedProduct, season: SeasonFilter) =>
+  season === undefined || (fp.season?.trim() ?? '').toLowerCase() === season.trim().toLowerCase();
+
+/** Prodotti finiti che soddisfano la ricerca e il filtro stagione (tutti se vuoti). */
+export function searchFinished(catalog: Catalog, query: string, season?: SeasonFilter): FinishedProduct[] {
   const terms = queryTerms(query);
-  if (!terms.length) return catalog.finished;
+  const inSeason = catalog.finished.filter((fp) => sameSeason(fp, season));
+  if (!terms.length) return inSeason;
   const parts = new Map(catalog.accessories.map((a) => [a.id, a]));
-  return catalog.finished.filter((fp) => {
+  return inSeason.filter((fp) => {
     const hay = haystack(fp, catalog, parts);
     return terms.every((t) => hay.some((w) => w.startsWith(t)));
   });

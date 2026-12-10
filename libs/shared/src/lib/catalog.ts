@@ -31,6 +31,13 @@ const newId = () => globalThis.crypto.randomUUID();
 const byName = <T extends { name: string }>(list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
+/** Dimensione massima della foto di un prodotto (data URL, in caratteri). */
+export const MAX_IMAGE_CHARS = 1_500_000;
+
+/** Foto valida: data URL di un'immagine JPEG/PNG/WebP non troppo grande. */
+export const isImageData = (v: unknown): v is string =>
+  typeof v === 'string' && v.length <= MAX_IMAGE_CHARS && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+
 function check(errors: string[]) {
   if (errors.length) throw new CatalogError('validation', errors);
 }
@@ -90,6 +97,8 @@ export function cleanFinished(body: Partial<FinishedProduct>, id: string): Finis
     name: text(body?.name),
     ...(body?.code ? { code: String(body.code).trim() } : {}),
     ...(body?.notes ? { notes: String(body.notes) } : {}),
+    ...(text(body?.season) ? { season: text(body?.season) } : {}),
+    ...(isImageData(body?.image) ? { image: body.image } : {}),
     productId: String(body?.productId ?? ''),
     leafId: String(body?.leafId ?? ''),
     ...(body?.baseLabId ? { baseLabId: String(body.baseLabId) } : {}),

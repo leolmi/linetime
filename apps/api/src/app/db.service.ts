@@ -48,6 +48,8 @@ const finishedSchema = new Schema<Doc<FinishedProduct>>(
     name: { type: String, required: true },
     code: String,
     notes: String,
+    season: String,
+    image: String,
     productId: { type: String, required: true, index: true },
     leafId: { type: String, required: true },
     baseLabId: String,

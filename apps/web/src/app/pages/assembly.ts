@@ -30,6 +30,7 @@ import { ViewState } from '../core/view-state';
 import { DragPayload, dragging, dropped, endDrag, startDrag } from '../ui/dnd';
 import { DrillList, DrillNode } from '../ui/drill-list';
 import { FinishedList } from '../ui/finished-list';
+import { PhotoField } from '../ui/photo-field';
 import { ProductIconView } from '../ui/product-icons';
 import { ConfirmService, Dur, Icon } from '../ui/ui';
 import { formatQuantity, timesRange, unitSuffix } from './times-label';
@@ -41,7 +42,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
 /** Vista assemblaggio: elenco a sinistra, editor al centro, prodotti base o parti compatibili a destra. */
 @Component({
   selector: 'lt-assembly',
-  imports: [FormsModule, NgTemplateOutlet, RouterLink, TPipe, Icon, Dur, DrillList, FinishedList, ProductIconView],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, TPipe, Icon, Dur, DrillList, FinishedList, ProductIconView, PhotoField],
   template: `
     <div class="cols asm">
       <lt-finished-list [(query)]="state.assemblyQuery" [isSelected]="isCurrent" (picked)="open($event.fp.id)" />
@@ -49,12 +50,18 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
       <!-- Editor -->
       <section class="panel editor">
         <header class="panel-head head">
+          <lt-photo-field [image]="d().image" (imageChange)="patch({ image: $event })" [width]="128" />
           <div class="grow stack fields">
             <div class="row gap">
               <input class="lt-input title" [class.invalid]="touched() && !d().name.trim()" [placeholder]="'asm.namePh' | t"
                      [ngModel]="d().name" (ngModelChange)="patch({ name: $event })" [attr.aria-label]="'common.name' | t" />
               <input class="lt-input code mono" [placeholder]="'fp.code' | t" [ngModel]="d().code ?? ''"
                      (ngModelChange)="patch({ code: $event })" [attr.aria-label]="'fp.code' | t" />
+              <input class="lt-input season" list="lt-seasons" [placeholder]="'fp.season' | t" [ngModel]="d().season ?? ''"
+                     (ngModelChange)="patch({ season: $event || undefined })" [attr.aria-label]="'fp.season' | t" [title]="'fp.season' | t" />
+              <datalist id="lt-seasons">
+                @for (s of data.seasons(); track s) { <option [value]="s"></option> }
+              </datalist>
             </div>
             <textarea class="lt-input" rows="2" [placeholder]="'fp.notes' | t" [ngModel]="d().notes ?? ''"
                       (ngModelChange)="patch({ notes: $event })" [attr.aria-label]="'fp.notes' | t"></textarea>
@@ -198,6 +205,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
     .fields textarea { width: 100%; resize: vertical; }
     .title { flex: 1; font-size: 1.15rem; font-weight: 600; }
     .code { width: 8em; }
+    .season { width: 8em; }
     .total { display: flex; flex-direction: column; align-items: flex-end; min-width: 6rem; }
     .total .mono { font-size: 1.6rem; font-weight: 600; color: var(--primary); line-height: 1.1; }
     .total .labs { font-size: .8rem; }

@@ -16,6 +16,8 @@ import {
   savePartNode,
   PartNodeInput,
   searchFinished,
+  SeasonFilter,
+  seasonsOf,
   TimeBreakdown,
 } from '@linetime/shared';
 import { CatalogStore } from './catalog.store';
@@ -85,9 +87,12 @@ export class DataService {
   }
 
   /** Prodotti finiti che soddisfano la ricerca a parole. */
-  search(query: string): FinishedProduct[] {
-    return searchFinished(this.catalog(), query);
+  search(query: string, season?: SeasonFilter): FinishedProduct[] {
+    return searchFinished(this.catalog(), query, season);
   }
+
+  /** Stagioni usate nei prodotti assemblati. */
+  readonly seasons = computed(() => seasonsOf(this.finished()));
 
   /** Categorie (dalla radice) della parte. */
   partPath(part: Accessory | undefined): PartCategory[] {

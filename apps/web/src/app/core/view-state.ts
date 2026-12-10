@@ -4,6 +4,8 @@ import { Injectable, signal } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class ViewState {
   readonly homeQuery = signal('');
+  /** Filtro stagione della home: undefined = tutte, '' = senza stagione. */
+  readonly homeSeason = signal<string | undefined>(undefined);
   readonly assemblyQuery = signal('');
   /** Schede aperte nella home (id dei prodotti assemblati, la più recente prima). */
   readonly cards = signal<string[]>([]);

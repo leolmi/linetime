@@ -17,7 +17,7 @@ const MAX_CARDS = 6;
   imports: [RouterLink, TPipe, Icon, FinishedList, ProductCard],
   template: `
     <div class="cols home">
-      <lt-finished-list [(query)]="state.homeQuery" [isSelected]="isOpen" (picked)="open($event)">
+      <lt-finished-list [(query)]="state.homeQuery" [(season)]="state.homeSeason" [seasonFilter]="true"[isSelected]="isOpen" (picked)="open($event)">
         <a class="lt-btn icon" routerLink="/assembly" [title]="'fp.new' | t"><lt-icon name="add" /></a>
       </lt-finished-list>
       <section class="cards">

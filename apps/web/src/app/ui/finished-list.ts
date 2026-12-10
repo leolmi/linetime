@@ -20,7 +20,19 @@ import { Dur, Icon } from './ui';
         <input class="lt-input" type="search" [placeholder]="'search.placeholder' | t" [value]="query()"
                (input)="query.set($any($event.target).value)" [attr.aria-label]="'common.search' | t" />
       </div>
-      @if (query().trim()) {
+      @if (seasonFilter() && (data.seasons().length || season() !== undefined)) {
+        <label class="season" [class.on]="season() !== undefined">
+          <lt-icon name="calendar_month" [size]="18" class="muted" />
+          <select class="lt-select" [attr.aria-label]="'fp.season' | t" (change)="pickSeason($any($event.target).value)">
+            <option value="all" [selected]="season() === undefined">{{ 'season.all' | t }}</option>
+            @for (s of seasonOptions(); track s) {
+              <option [value]="'s:' + s" [selected]="isSeason(s)">{{ s }}</option>
+            }
+            <option value="none" [selected]="season() === ''">{{ 'season.none' | t }}</option>
+          </select>
+        </label>
+      }
+      @if (query().trim() || season() !== undefined) {
         <div class="muted small">{{ 'search.count' | t: rows().length : data.finished().length }}</div>
       }
     </div>
@@ -31,7 +43,9 @@ import { Dur, Icon } from './ui';
             <lt-product-icon [icon]="data.productById().get(r.fp.productId)?.icon" [size]="30" class="pi" />
             <span class="grow txt">
               <span class="name">{{ r.fp.name }}</span>
-              <span class="muted small">{{ r.path || ('fp.broken' | t) }}</span>
+              <span class="muted small">
+                {{ r.path || ('fp.broken' | t) }}@if (r.fp.season) { · <span class="tag">{{ r.fp.season }}</span> }
+              </span>
             </span>
             <span class="mono small"><lt-dur [value]="r.total" /></span>
           </button>
@@ -51,6 +65,10 @@ import { Dur, Icon } from './ui';
     .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pi { color: var(--primary); }
     .empty { padding: .5rem; }
+    .season { display: flex; align-items: center; gap: .4rem; padding-left: .5rem; }
+    .season select { flex: 1; min-width: 0; }
+    .season.on select { color: var(--primary-strong); font-weight: 600; }
+    .tag { white-space: nowrap; }
   `,
   host: { class: 'panel' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,12 +76,31 @@ import { Dur, Icon } from './ui';
 export class FinishedList {
   protected readonly data = inject(DataService);
   readonly query = model('');
+  /** Filtro stagione: undefined = tutte, '' = senza stagione. */
+  readonly season = model<string | undefined>(undefined);
+  /** Mostra il filtro per stagione. */
+  readonly seasonFilter = input(false);
   readonly isSelected = input<(id: string) => boolean>(() => false);
+
+  /** Stagioni in elenco; quella filtrata resta anche se nessun prodotto la usa più. */
+  protected readonly seasonOptions = computed(() => {
+    const list = this.data.seasons();
+    const cur = this.season();
+    return cur && !list.some((s) => s.toLowerCase() === cur.toLowerCase()) ? [...list, cur] : list;
+  });
+
+  protected isSeason(s: string) {
+    return this.season()?.toLowerCase() === s.toLowerCase();
+  }
+
+  protected pickSeason(value: string) {
+    this.season.set(value === 'all' ? undefined : value === 'none' ? '' : value.slice(2));
+  }
   /** Prodotto cliccato; `add` = clic con Ctrl (selezione multipla). */
   readonly picked = output<{ fp: FinishedProduct; add: boolean }>();
 
   protected readonly rows = computed(() =>
-    this.data.search(this.query()).map((fp) => {
+    this.data.search(this.query(), this.seasonFilter() ? this.season() : undefined).map((fp) => {
       const tm = this.data.times(fp);
       return { fp, path: tm?.path.join(' › ') ?? '', total: tm?.total ?? null };
     }),

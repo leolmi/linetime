@@ -13,9 +13,18 @@ import { TimesTable } from './times-table';
   imports: [RouterLink, TPipe, Icon, Dur, TimesTable, ProductIconView],
   template: `
     <header class="head">
-      <lt-product-icon [icon]="data.productById().get(fp().productId)?.icon" [size]="40" class="pi" />
+      <div class="media">
+        @if (fp().image; as src) {
+          <img [src]="src" [alt]="fp().name" />
+        } @else {
+          <lt-product-icon [icon]="data.productById().get(fp().productId)?.icon" [size]="72" class="pi" />
+        }
+      </div>
       <div class="grow">
-        <h2>{{ fp().name }} @if (fp().code) { <span class="code mono small">{{ fp().code }}</span> }</h2>
+        <h2>
+          {{ fp().name }} @if (fp().code) { <span class="code mono small">{{ fp().code }}</span> }
+          @if (fp().season) { <span class="season small" [title]="'fp.season' | t">{{ fp().season }}</span> }
+        </h2>
         <div class="muted small">{{ times()?.path?.join(' › ') ?? ('fp.broken' | t) }}</div>
       </div>
       <div class="total">
@@ -36,10 +45,19 @@ import { TimesTable } from './times-table';
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: .75rem; }
-    .head { display: flex; align-items: center; gap: .75rem; }
+    .head { display: flex; align-items: center; gap: 1rem; }
+    .head .grow { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+    .head > button, .head > .total { align-self: flex-start; }
     h2 { margin: 0; }
-    .pi { color: var(--primary); }
+    .media {
+      flex: none; width: 220px; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center;
+      border-radius: var(--radius); background: var(--g-soft); overflow: hidden;
+    }
+    .media img { width: 100%; height: 100%; object-fit: contain; }
+    .pi { color: var(--primary); opacity: .7; }
+    @media (max-width: 760px) { .media { width: 130px; } }
     .code { padding: 0 .35rem; border-radius: 4px; background: var(--g-field); font-weight: 400; }
+    .season { padding: 0 .45rem; border-radius: 999px; background: var(--g-soft); color: var(--primary-strong); font-weight: 500; white-space: nowrap; }
     .total { display: flex; flex-direction: column; align-items: flex-end; }
     .total .mono { font-size: 1.5rem; font-weight: 600; color: var(--primary); line-height: 1.1; }
     .notes { white-space: pre-wrap; margin: -.25rem 0 0; }
