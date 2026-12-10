@@ -46,7 +46,7 @@ import { TimesTable } from './times-table';
   styles: `
     :host { display: flex; flex-direction: column; gap: .75rem; }
     .head { display: flex; align-items: center; gap: 1rem; }
-    .head .grow { align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+    .head .grow { align-self: flex-start; }
     .head > button, .head > .total { align-self: flex-start; }
     h2 { margin: 0; }
     .media {

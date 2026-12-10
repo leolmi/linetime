@@ -33,6 +33,10 @@ L'app controlla da sola le nuove release, le scarica e si sostituisce.
 I dati restano sul PC, in `%APPDATA%\linetime\` (`catalog.json`, `settings.json`). A ogni
 salvataggio la versione precedente viene conservata in `.bak`. Non serve nessun account.
 
+L'app è solo locale: non ha server, database né login, e l'unico accesso alla rete è il controllo
+degli aggiornamenti sulle release GitHub. Il codice di `apps/api` e l'URL di `env.prod.ts` sono
+residui della prima idea (versione web) e non sono pubblicati da nessuna parte.
+
 ## Sviluppo
 
 Monorepo [Nx](https://nx.dev): Angular 22 + [Neutralino](https://neutralino.js.org) 6.10.
