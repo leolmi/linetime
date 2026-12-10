@@ -26,6 +26,11 @@ describe('bagsCatalog', () => {
     }
   });
 
+  it('has seams per metre and assembly/linings lump sum', () => {
+    const unit = (id: string) => c.accessories.find((a) => a.id === id)?.unit;
+    expect([unit('demo-c03'), unit('demo-c11'), unit('demo-c13'), unit('demo-a01')]).toEqual(['meter', 'lump', 'lump', undefined]);
+  });
+
   it('keeps product-specific parts apart', () => {
     const part = (id: string) => c.accessories.find((a) => a.id === id) ?? c.accessories[0];
     const product = (id: string) => c.products.find((p) => p.id === id) ?? c.products[0];
