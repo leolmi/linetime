@@ -22,6 +22,8 @@ export class PrefsService {
   readonly checkUpdates = signal(settings.get('checkUpdates') !== '0');
   /** Versione che l'utente ha scelto di saltare: non viene riproposta all'avvio. */
   readonly skippedVersion = signal(settings.get('skippedVersion') ?? '');
+  /** Costo al minuto in euro per stimare il costo delle schede in home (0 = non mostrato). */
+  readonly costPerMinute = signal(Math.max(0, Number(settings.get('costPerMinute')) || 0));
 
   constructor() {
     effect(() => {
@@ -38,5 +40,6 @@ export class PrefsService {
     effect(() => settings.set('minutesOnly', this.minutesOnly() ? '1' : '0'));
     effect(() => settings.set('checkUpdates', this.checkUpdates() ? '1' : '0'));
     effect(() => settings.set('skippedVersion', this.skippedVersion()));
+    effect(() => settings.set('costPerMinute', String(this.costPerMinute())));
   }
 }

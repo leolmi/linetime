@@ -23,6 +23,13 @@ const MAX_CARDS = 6;
       <section class="cards">
         @if (cards().length) {
           <div class="row end gap no-print">
+            <label class="rate muted small">
+              {{ 'home.rate' | t }}
+              <input class="lt-input mono" inputmode="decimal" placeholder="0,00" [value]="rateText"
+                (input)="setRate($any($event.target).value)" />
+              €
+            </label>
+            <span class="grow"></span>
             <button class="lt-btn" (click)="print()"><lt-icon name="print" />{{ 'home.print' | t }}</button>
             @if (cards().length > 1) {
               <button class="lt-btn" (click)="state.cards.set([])"><lt-icon name="close_small" />{{ 'home.closeAll' | t }}</button>
@@ -34,7 +41,7 @@ const MAX_CARDS = 6;
           </header>
         }
         @for (fp of cards(); track fp.id) {
-          <lt-product-card [fp]="fp" (closed)="close(fp.id)" />
+          <lt-product-card [fp]="fp" [costPerMinute]="prefs.costPerMinute()" (closed)="close(fp.id)" />
         } @empty {
           <div class="hint muted">
             <lt-icon name="touch_app" [size]="40" />
@@ -48,6 +55,8 @@ const MAX_CARDS = 6;
     .home { grid-template-columns: minmax(240px, 320px) 1fr; }
     .cards { overflow: auto; display: flex; flex-direction: column; gap: .75rem; padding: 0 .25rem .5rem 0; }
     .hint { margin: auto; text-align: center; }
+    .rate { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+    .rate input { width: 6rem; text-align: right; }
     .print-head { justify-content: space-between; align-items: baseline; }
     .print-head h1 { margin: 0; }
     @media print {
@@ -64,7 +73,18 @@ const MAX_CARDS = 6;
 export class HomePage {
   protected readonly data = inject(DataService);
   protected readonly state = inject(ViewState);
-  private readonly prefs = inject(PrefsService);
+  protected readonly prefs = inject(PrefsService);
+
+  /** Testo iniziale del campo costo al minuto (poi resta quello digitato). */
+  protected readonly rateText = this.prefs.costPerMinute()
+    ? this.prefs.costPerMinute().toLocaleString(this.prefs.lang(), { maximumFractionDigits: 4, useGrouping: false })
+    : '';
+
+  /** Accetta virgola o punto come separatore decimale; valori non validi o vuoti = nessun costo. */
+  protected setRate(text: string) {
+    const n = Number(text.trim().replace(',', '.'));
+    this.prefs.costPerMinute.set(Number.isFinite(n) && n > 0 ? n : 0);
+  }
 
   protected readonly cards = computed(() => {
     const byId = new Map(this.data.finished().map((f) => [f.id, f]));
