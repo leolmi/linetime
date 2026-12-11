@@ -54,6 +54,7 @@ import { Dur, Icon } from './ui';
         <li class="muted small empty">{{ (data.finished().length ? 'search.none' : 'fp.empty') | t }}</li>
       }
     </ul>
+    <ng-content select=".panel-foot" />
   `,
   styles: `
     h2 { margin: 0; }

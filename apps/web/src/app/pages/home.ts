@@ -19,22 +19,26 @@ const MAX_CARDS = 6;
     <div class="cols home">
       <lt-finished-list [(query)]="state.homeQuery" [(season)]="state.homeSeason" [seasonFilter]="true"[isSelected]="isOpen" (picked)="open($event)">
         <a class="lt-btn icon" routerLink="/assembly" [title]="'fp.new' | t"><lt-icon name="add" /></a>
+        <div class="panel-foot">
+          <label class="rate muted small">
+            {{ 'home.rate' | t }}
+            <input class="lt-input mono" inputmode="decimal" placeholder="0,00" [value]="rateText"
+              (input)="setRate($any($event.target).value)" />
+            €
+          </label>
+          <span class="grow"></span>
+          <button class="lt-btn icon" [disabled]="!cards().length" [title]="'home.print' | t" (click)="print()">
+            <lt-icon name="print" />
+          </button>
+        </div>
       </lt-finished-list>
       <section class="cards">
-        @if (cards().length) {
+        @if (cards().length > 1) {
           <div class="row end gap no-print">
-            <label class="rate muted small">
-              {{ 'home.rate' | t }}
-              <input class="lt-input mono" inputmode="decimal" placeholder="0,00" [value]="rateText"
-                (input)="setRate($any($event.target).value)" />
-              €
-            </label>
-            <span class="grow"></span>
-            <button class="lt-btn" (click)="print()"><lt-icon name="print" />{{ 'home.print' | t }}</button>
-            @if (cards().length > 1) {
-              <button class="lt-btn" (click)="state.cards.set([])"><lt-icon name="close_small" />{{ 'home.closeAll' | t }}</button>
-            }
+            <button class="lt-btn" (click)="state.cards.set([])"><lt-icon name="close_small" />{{ 'home.closeAll' | t }}</button>
           </div>
+        }
+        @if (cards().length) {
           <header class="print-only print-head">
             <h1>{{ 'home.printTitle' | t }}</h1>
             <span class="muted small">{{ printedAt() }}</span>
@@ -56,7 +60,7 @@ const MAX_CARDS = 6;
     .cards { overflow: auto; display: flex; flex-direction: column; gap: .75rem; padding: 0 .25rem .5rem 0; }
     .hint { margin: auto; text-align: center; }
     .rate { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
-    .rate input { width: 6rem; text-align: right; }
+    .rate input { flex: none; width: 5rem; text-align: right; }
     .print-head { justify-content: space-between; align-items: baseline; }
     .print-head h1 { margin: 0; }
     @media print {
