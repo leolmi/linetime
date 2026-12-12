@@ -359,6 +359,43 @@ export function deleteFinished(catalog: Catalog, id: string): Catalog {
   return { ...catalog, finished: catalog.finished.filter((f) => f.id !== id) };
 }
 
+/**
+ * Ripulisce e controlla un catalogo intero ricevuto da fuori (versione web: salvataggio di tutto il catalogo).
+ * Restituisce il catalogo ripulito; lancia CatalogError('validation') con l'elenco degli errori.
+ */
+export function checkCatalog(input: Partial<Catalog> | null | undefined): Catalog {
+  const list = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
+  const errors: string[] = [];
+  const unique = (kind: string, items: { id: string }[]) => {
+    const ids = new Set<string>();
+    for (const x of items) {
+      if (typeof x.id !== 'string' || !x.id || ids.has(x.id)) errors.push(`${kind}.id:${x.id}`);
+      ids.add(x.id);
+    }
+  };
+  let c: Catalog = saveLabs(emptyCatalog(), list(input?.labs));
+  c = savePartCategories(c, list(input?.partCategories));
+  const products = list(input?.products).map((p) => cleanProduct(p, String(p?.id ?? '')));
+  unique('product', products);
+  products.forEach((p) => errors.push(...validateProduct(p).map((e) => `product:${p.id}:${e}`)));
+  const cats = categoryIds(c.partCategories);
+  const accessories = list(input?.accessories).map((a) => cleanAccessory(a, String(a?.id ?? '')));
+  unique('part', accessories);
+  for (const a of accessories) {
+    errors.push(...validateAccessory(a).map((e) => `part:${a.id}:${e}`));
+    if (a.categoryId && !cats.has(a.categoryId)) errors.push(`part:${a.id}:categoryId`);
+  }
+  check(errors);
+  c = { ...c, products: byName(products), accessories: byName(accessories) };
+  checkLabs(c, [...products.flatMap((p) => [p.times, ...allNodes(p).map((n) => n.times)]), ...accessories.map((a) => a.times)]);
+  const finished = list(input?.finished).map((f) => cleanFinished(f, String(f?.id ?? '')));
+  unique('finished', finished);
+  const productById = new Map(products.map((p) => [p.id, p]));
+  for (const f of finished) errors.push(...validateFinishedProduct(f, productById.get(f.productId), accessories).map((e) => `finished:${f.id}:${e}`));
+  check(errors);
+  return { ...c, finished: byName(finished) };
+}
+
 /** Dati della prima versione: un solo tempo (`baseTime` sui nodi, `duration` sulle parti). */
 type Legacy = { baseTime?: number; duration?: number; times?: LabTime[]; children?: Legacy[] };
 

@@ -4,9 +4,18 @@ import { CanActivateFn, Router } from '@angular/router';
 import { firstValueFrom, tap } from 'rxjs';
 import { API_BASE } from './env';
 
+export type Provider = 'google' | 'facebook' | 'instagram';
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  email: string;
+  picture: string;
+}
+
 interface Session {
   token: string;
-  email: string;
+  user: SessionUser;
 }
 
 const KEY = 'lt.session';
@@ -14,7 +23,7 @@ const KEY = 'lt.session';
 function readSession(): Session | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Session | null;
-    if (!s?.token) return null;
+    if (!s?.token || !s.user) return null;
     const payload = JSON.parse(atob(s.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     return payload.exp * 1000 > Date.now() ? s : null;
   } catch {
@@ -22,6 +31,7 @@ function readSession(): Session | null {
   }
 }
 
+/** Accesso alla versione web: Google, Facebook o Instagram, gestiti dal server (apps/api). */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -29,14 +39,22 @@ export class AuthService {
 
   readonly session = signal<Session | null>(readSession());
   readonly loggedIn = computed(() => !!this.session());
+  readonly user = computed(() => this.session()?.user ?? null);
 
-  requestPin(email: string) {
-    return firstValueFrom(this.http.post(`${API_BASE}/auth/pin`, { email }));
+  /** Provider configurati sul server. */
+  providers() {
+    return firstValueFrom(this.http.get<Provider[]>(`${API_BASE}/auth/providers`));
   }
 
-  login(email: string, pin: string) {
+  /** Indirizzo che avvia l'accesso col provider (navigazione di pagina, non XHR). */
+  startUrl(provider: Provider) {
+    return `${API_BASE}/auth/${provider}`;
+  }
+
+  /** Scambia il codice monouso ricevuto al ritorno dal provider con la sessione. */
+  exchange(code: string) {
     return firstValueFrom(
-      this.http.post<Session>(`${API_BASE}/auth/login`, { email, pin }).pipe(
+      this.http.post<Session>(`${API_BASE}/auth/exchange`, { code }).pipe(
         tap((s) => {
           localStorage.setItem(KEY, JSON.stringify(s));
           this.session.set(s);
@@ -48,7 +66,8 @@ export class AuthService {
   logout() {
     localStorage.removeItem(KEY);
     this.session.set(null);
-    this.router.navigateByUrl('/login');
+    // ricarica: niente dati dell'utente precedente in memoria
+    void this.router.navigateByUrl('/login').then(() => location.reload());
   }
 }
 

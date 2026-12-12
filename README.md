@@ -33,9 +33,21 @@ L'app controlla da sola le nuove release, le scarica e si sostituisce.
 I dati restano sul PC, in `%APPDATA%\linetime\` (`catalog.json`, `settings.json`). A ogni
 salvataggio la versione precedente viene conservata in `.bak`. Non serve nessun account.
 
-L'app è solo locale: non ha server, database né login, e l'unico accesso alla rete è il controllo
-degli aggiornamenti sulle release GitHub. Il codice di `apps/api` e l'URL di `env.prod.ts` sono
-residui della prima idea (versione web) e non sono pubblicati da nessuna parte.
+L'app desktop è solo locale: non ha server, database né login, e l'unico accesso alla rete è il
+controllo degli aggiornamenti sulle release GitHub.
+
+## Versione web
+
+Stessa interfaccia, con i dati su MongoDB e l'accesso con Google, Facebook o Instagram
+(Instagram: solo account professionali). Ogni utente ha il proprio catalogo; con
+`ALLOWED_USERS` si limita l'accesso a certe email o account. Il server (`apps/api`) serve sia
+l'API (`/api`) sia la web app compilata.
+
+1. `apps/api/.env` da `apps/api/.env.example` (MongoDB, `JWT_SECRET`, `PUBLIC_URL`, chiavi dei provider).
+2. Su ogni provider registrare l'URL di ritorno `<PUBLIC_URL>/api/auth/<google|facebook|instagram>/callback`.
+3. Sviluppo: `npx nx serve api` + `npx nx serve web -c webapp` (con `PUBLIC_URL=http://localhost:4200`).
+4. Produzione: `npx nx build web -c webapp` (→ `dist/apps/webapp`) e `npx nx build api`, poi
+   `node dist/apps/api/main.js` con le variabili d'ambiente.
 
 ## Sviluppo
 
@@ -45,7 +57,7 @@ Monorepo [Nx](https://nx.dev): Angular 22 + [Neutralino](https://neutralino.js.o
 |---|---|
 | `apps/web` | interfaccia Angular (pagine, componenti, servizi desktop e di aggiornamento) |
 | `libs/shared` | modello dati, calcolo tempi, validazione, ricerca, dati di prova |
-| `apps/api` | vecchia versione web (NestJS + MongoDB, login via PIN), al momento non usata |
+| `apps/api` | server della versione web (NestJS + MongoDB, accesso Google/Facebook/Instagram) |
 | `scripts` | avvio di Neutralino, creazione del pacchetto, pubblicazione della release |
 
 | Comando | Uso |
@@ -65,5 +77,5 @@ Monorepo [Nx](https://nx.dev): Angular 22 + [Neutralino](https://neutralino.js.o
   `../edimus`, i binari 6.10.0 vanno copiati in `bin/` (cartella non versionata) e il client è
   `apps/web/public/neutralino.js` (da `@neutralinojs/lib` 6.10.0).
 - `tokenSecurity` resta `none`, perché con `one-time` il client non si collega.
-- Per riattivare il backend web: `BACKEND = 'api'` in `apps/web/src/app/core/env.ts`, con le
-  variabili di `apps/api/.env.example` in `apps/api/.env`.
+- Desktop o web si sceglie in compilazione: `env.ts`/`env.prod.ts` (locale) o `env.web.ts`
+  (configurazioni `webapp` e `webapp-dev` di `web`).

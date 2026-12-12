@@ -49,7 +49,7 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
           <div class="menu card stack">
             <h3>{{ 'prefs.settings' | t }}</h3>
             @if (withLogin) {
-              <div class="muted small">{{ auth.session()?.email }}</div>
+              @if (auth.user(); as u) { <div class="muted small">{{ u.name || u.email }}</div> }
             }
             <div>
               <div class="lt-label">{{ 'prefs.lang' | t }}</div>
@@ -79,9 +79,7 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
             @if (dataDir) {
               <button class="lt-btn" (click)="openData()"><lt-icon name="folder_open" />{{ 'prefs.dataFolder' | t }}</button>
             }
-            @if (!withLogin) {
-              <button class="lt-btn" (click)="loadDemo()"><lt-icon name="science" />{{ 'prefs.demo' | t }}</button>
-            }
+            <button class="lt-btn" (click)="loadDemo()"><lt-icon name="science" />{{ 'prefs.demo' | t }}</button>
             @if (withLogin) {
               <button class="lt-btn" (click)="auth.logout()"><lt-icon name="logout" />{{ 'nav.logout' | t }}</button>
             }

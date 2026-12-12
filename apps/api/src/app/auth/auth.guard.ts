@@ -23,7 +23,8 @@ export class AuthGuard implements CanActivate {
     const [type, token] = (req.headers['authorization'] ?? '').split(' ');
     const cfg = config();
     const payload = type === 'Bearer' && token ? verifyJwt(token, cfg.jwtSecret) : null;
-    if (!payload || !cfg.allowedEmails.includes(payload.sub)) throw new UnauthorizedException();
+    // sub = id utente; chi è ammesso si decide all'accesso (ALLOWED_USERS)
+    if (!payload) throw new UnauthorizedException();
     req.user = payload.sub;
     return true;
   }
