@@ -68,3 +68,6 @@ neutralinojs.log
 /.storage/
 /.tmp/
 
+
+# credenziali locali
+*.env

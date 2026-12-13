@@ -5,8 +5,8 @@ import { Icon } from './ui';
 
 type Ratio = '4:3' | '1:1' | '3:4';
 
-/** Dimensioni in pixel della foto salvata per ogni formato. */
-const OUTPUT: Record<Ratio, [number, number]> = { '4:3': [960, 720], '1:1': [800, 800], '3:4': [720, 960] };
+/** Dimensioni in pixel della foto salvata per ogni formato: miniatura, lato massimo 200px. */
+const OUTPUT: Record<Ratio, [number, number]> = { '4:3': [200, 150], '1:1': [200, 200], '3:4': [150, 200] };
 const RATIOS = Object.keys(OUTPUT) as Ratio[];
 /** Area di lavoro (pixel CSS) e margine attorno al riquadro di ritaglio. */
 const VIEW_W = 560;
@@ -376,6 +376,7 @@ export class PhotoField {
     cv.height = h;
     const ctx = cv.getContext('2d');
     if (!ctx) return null;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, w, h);
     this.draw(ctx, img, w / 2, h / 2, w, h);
