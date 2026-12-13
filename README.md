@@ -40,7 +40,8 @@ controllo degli aggiornamenti sulle release GitHub.
 
 Stessa interfaccia, con i dati su MongoDB e l'accesso con Google, Facebook o Instagram
 (Instagram: solo account professionali). Ogni utente ha il proprio catalogo; con
-`ALLOWED_USERS` si limita l'accesso a certe email o account. Il server (`apps/api`) serve sia
+`ALLOWED_USERS` (nomi Gmail senza `@gmail.com`, email o `provider:id`, separati da virgola;
+vuoto o `*` = tutti) si limita l'accesso. Il server (`apps/api`) serve sia
 l'API (`/api`) sia la web app compilata.
 
 1. `apps/api/.env` da `apps/api/.env.example` (MongoDB, `JWT_SECRET`, `PUBLIC_URL`, chiavi dei provider).

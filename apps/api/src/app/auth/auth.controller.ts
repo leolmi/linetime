@@ -140,7 +140,7 @@ export class AuthController {
     const identity = `${p.provider}:${p.id}`;
     const email = p.email?.trim().toLowerCase();
     const allowed = config().allowedUsers;
-    if (allowed.length && !allowed.includes(identity) && !(email && allowed.includes(email))) {
+    if (allowed.length && !allowed.includes('*') && !allowed.includes(identity) && !(email && allowed.includes(email))) {
       this.logger.warn(`Accesso non ammesso: ${identity} ${email ?? ''}`);
       return null;
     }

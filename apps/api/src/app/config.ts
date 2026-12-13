@@ -14,10 +14,10 @@ export function config() {
     /** Durata della sessione in giorni. */
     jwtDays: Number(env['JWT_DAYS'] || 30),
     /**
-     * Utenti ammessi: email o "provider:id" (es. instagram:1784...), separati da virgola.
-     * Vuoto = chiunque accede, ognuno con i propri dati.
+     * Utenti ammessi, separati da virgola: nome Gmail (la parte prima di "@gmail.com"), email
+     * completa o "provider:id" (es. instagram:1784...). Vuoto o "*" = chiunque, ognuno con i propri dati.
      */
-    allowedUsers: list(env['ALLOWED_USERS']),
+    allowedUsers: list(env['ALLOWED_USERS']).map((u) => (u === '*' || u.includes('@') || u.includes(':') ? u : `${u}@gmail.com`)),
     /** Indirizzo pubblico del server (per gli URL di ritorno OAuth); vuoto = ricavato dalla richiesta. */
     publicUrl: url(env['PUBLIC_URL']),
     /** Dove si apre la web app dopo l'accesso; vuoto = stesso indirizzo del server. */
