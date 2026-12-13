@@ -118,13 +118,14 @@ export class FinishedList {
   readonly picked = output<{ fp: FinishedProduct; add: boolean }>();
   /** Prodotti aperti: solo se ce n'è almeno uno l'elenco si può ridurre (effetto solo sugli schermi stretti). */
   readonly selected = input(0);
-  /** Ridotto per scelta: si riduce da solo alla scelta di un prodotto (stato tenuto dalla pagina). */
+  /** Ridotto dall'utente con la freccia (stato tenuto dalla pagina). */
   readonly fold = model(false);
   protected readonly folded = computed(() => this.selected() > 0 && this.fold());
 
+  /** Sul telefono (niente Ctrl) ogni tocco aggiunge o toglie: selezione multipla senza tasti. */
   protected pick(fp: FinishedProduct, ev: MouseEvent) {
-    this.picked.emit({ fp, add: ev.ctrlKey || ev.metaKey });
-    this.fold.set(true);
+    const narrow = window.matchMedia('(max-width: 760px)').matches;
+    this.picked.emit({ fp, add: narrow || ev.ctrlKey || ev.metaKey });
   }
 
   protected readonly rows = computed(() =>
