@@ -12,8 +12,14 @@ import { Dur, Icon } from './ui';
   template: `
     <div class="panel-head stack-head">
       <div class="row gap">
-        <h2 class="grow">{{ 'fp.title' | t }}</h2>
-        <ng-content />
+        <h2 class="grow">{{ 'fp.title' | t }}@if (folded()) { <span class="muted count">({{ selected() }})</span> }</h2>
+        <span class="extra row gap"><ng-content /></span>
+        @if (selected()) {
+          <button class="lt-btn icon fold-btn" (click)="fold.set(!folded())" [attr.aria-expanded]="!folded()"
+                  [title]="(folded() ? 'list.expand' : 'list.collapse') | t">
+            <lt-icon [name]="folded() ? 'expand_more' : 'expand_less'" />
+          </button>
+        }
       </div>
       <div class="search">
         <lt-icon name="search" [size]="18" class="muted" />
@@ -39,7 +45,7 @@ import { Dur, Icon } from './ui';
     <ul class="panel-body lt-list">
       @for (r of rows(); track r.fp.id) {
         <li>
-          <button [class.sel]="isSelected()(r.fp.id)" (click)="picked.emit({ fp: r.fp, add: $event.ctrlKey || $event.metaKey })">
+          <button [class.sel]="isSelected()(r.fp.id)" (click)="pick(r.fp, $event)">
             <lt-product-icon [icon]="data.productById().get(r.fp.productId)?.icon" [size]="30" class="pi" />
             <span class="grow txt">
               <span class="name">{{ r.fp.name }}</span>
@@ -70,8 +76,19 @@ import { Dur, Icon } from './ui';
     .season select { flex: 1; min-width: 0; }
     .season.on select { color: var(--primary-strong); font-weight: 600; }
     .tag { white-space: nowrap; }
+    .fold-btn { display: none; }
+    .count { display: none; font-weight: 400; margin-left: .3em; }
+    .extra:empty { display: none; }
+    /* telefono: con un prodotto aperto l'elenco si riduce alla sola intestazione */
+    @media (max-width: 760px) {
+      .fold-btn { display: inline-grid; }
+      .count { display: inline; }
+      :host(.folded) .stack-head > :not(:first-child),
+      :host(.folded) .panel-body,
+      :host(.folded) .extra { display: none; }
+    }
   `,
-  host: { class: 'panel' },
+  host: { class: 'panel', '[class.folded]': 'folded()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinishedList {
@@ -99,6 +116,16 @@ export class FinishedList {
   }
   /** Prodotto cliccato; `add` = clic con Ctrl (selezione multipla). */
   readonly picked = output<{ fp: FinishedProduct; add: boolean }>();
+  /** Prodotti aperti: solo se ce n'è almeno uno l'elenco si può ridurre (effetto solo sugli schermi stretti). */
+  readonly selected = input(0);
+  /** Ridotto per scelta: si riduce da solo alla scelta di un prodotto (stato tenuto dalla pagina). */
+  readonly fold = model(false);
+  protected readonly folded = computed(() => this.selected() > 0 && this.fold());
+
+  protected pick(fp: FinishedProduct, ev: MouseEvent) {
+    this.picked.emit({ fp, add: ev.ctrlKey || ev.metaKey });
+    this.fold.set(true);
+  }
 
   protected readonly rows = computed(() =>
     this.data.search(this.query(), this.seasonFilter() ? this.season() : undefined).map((fp) => {

@@ -45,7 +45,7 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
   imports: [FormsModule, NgTemplateOutlet, RouterLink, TPipe, Icon, Dur, DrillList, FinishedList, ProductIconView, PhotoField],
   template: `
     <div class="cols asm">
-      <lt-finished-list [(query)]="state.assemblyQuery" [isSelected]="isCurrent" (picked)="open($event.fp.id)" />
+      <lt-finished-list [(query)]="state.assemblyQuery" [isSelected]="isCurrent" [selected]="d().id || d().leafId ? 1 : 0" [(fold)]="state.assemblyFolded" (picked)="open($event.fp.id)" />
 
       <!-- Editor -->
       <section class="panel editor">
@@ -250,7 +250,9 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
       .wide { display: none; }
       .narrow { display: flex; }
       .empty .narrow { display: block; }
+      .asm { grid-auto-rows: auto; }
       .asm > lt-finished-list { max-height: 35dvh; }
+      .asm > section.panel { min-height: 300px; }
       .head { flex-wrap: wrap; }
       .head .fields { order: 3; flex-basis: 100%; }
       .head .total { margin-left: auto; }

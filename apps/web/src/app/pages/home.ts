@@ -17,7 +17,7 @@ const MAX_CARDS = 6;
   imports: [RouterLink, TPipe, Icon, FinishedList, ProductCard],
   template: `
     <div class="cols home">
-      <lt-finished-list [(query)]="state.homeQuery" [(season)]="state.homeSeason" [seasonFilter]="true"[isSelected]="isOpen" (picked)="open($event)">
+      <lt-finished-list [(query)]="state.homeQuery" [(season)]="state.homeSeason" [seasonFilter]="true" [isSelected]="isOpen" [selected]="cards().length" [(fold)]="state.homeFolded" (picked)="open($event)">
         <a class="lt-btn icon" routerLink="/assembly" [title]="'fp.new' | t"><lt-icon name="add" /></a>
         <div class="panel-foot">
           <label class="rate muted small">
@@ -76,7 +76,8 @@ const MAX_CARDS = 6;
     }
     .narrow { display: none; }
     @media (max-width: 760px) {
-      .home { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; }
+      .home { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .home > lt-finished-list { max-height: 40dvh; }
       .wide { display: none; }
       .narrow { display: block; }
     }
