@@ -134,11 +134,17 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
                 }
               </ul>
             }
-            <p class="hint muted"><lt-icon name="move_down" />{{ 'asm.dropParts' | t }}</p>
+            <p class="hint muted wide"><lt-icon name="move_down" />{{ 'asm.dropParts' | t }}</p>
+            <p class="hint muted narrow"><lt-icon name="touch_app" />{{ 'asm.pickPartsTouch' | t }}</p>
           } @else {
             <div class="empty muted">
               <lt-icon name="backpack" [size]="48" />
-              <p>{{ (data.products().length ? 'asm.dropBase' : 'fp.noProducts') | t }}</p>
+              @if (data.products().length) {
+                <p class="wide">{{ 'asm.dropBase' | t }}</p>
+                <p class="narrow">{{ 'asm.pickBaseTouch' | t }}</p>
+              } @else {
+                <p>{{ 'fp.noProducts' | t }}</p>
+              }
             </div>
           }
         </div>
@@ -238,6 +244,27 @@ const emptyDraft = (): FinishedProduct => ({ id: '', name: '', productId: '', le
     .palette lt-drill-list { flex: 1; }
     .remove-zone { margin: auto; display: flex; flex-direction: column; align-items: center; gap: .5rem; color: var(--danger); }
     @media (max-width: 1000px) { .asm { grid-template-columns: 1fr; grid-auto-rows: minmax(300px, auto); height: auto; } }
+    .narrow { display: none; }
+    /* telefono: intestazione su più righe, righe delle parti a capo, testi per il tocco */
+    @media (max-width: 760px) {
+      .wide { display: none; }
+      .narrow { display: flex; }
+      .empty .narrow { display: block; }
+      .asm > lt-finished-list { max-height: 35dvh; }
+      .head { flex-wrap: wrap; }
+      .head .fields { order: 3; flex-basis: 100%; }
+      .head .total { margin-left: auto; }
+      .fields .row { flex-wrap: wrap; }
+      .title { flex-basis: 100%; }
+      .code, .season { flex: 1; width: 0; }
+      .base { flex-wrap: wrap; gap: .5rem; }
+      .base > .grow { flex-basis: calc(100% - 3.5rem); }
+      .uses li { flex-wrap: wrap; row-gap: .2rem; cursor: default; }
+      .uses li > .grow { flex-basis: calc(100% - 3rem); }
+      .grip, .unit { display: none; }
+      .uses li .sub { margin-left: auto; }
+      .panel-foot { flex-wrap: wrap; }
+    }
   `,
   host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,

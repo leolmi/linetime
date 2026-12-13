@@ -49,7 +49,12 @@ const MAX_CARDS = 6;
         } @empty {
           <div class="hint muted">
             <lt-icon name="touch_app" [size]="40" />
-            <p>{{ (data.finished().length ? 'home.pick' : 'fp.empty') | t }}</p>
+            @if (data.finished().length) {
+              <p class="wide">{{ 'home.pick' | t }}</p>
+              <p class="narrow">{{ 'home.pickTouch' | t }}</p>
+            } @else {
+              <p>{{ 'fp.empty' | t }}</p>
+            }
           </div>
         }
       </section>
@@ -69,7 +74,12 @@ const MAX_CARDS = 6;
       .cards { overflow: visible; display: block; padding: 0; }
       .print-head { display: flex; margin-bottom: .75rem; }
     }
-    @media (max-width: 760px) { .home { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } }
+    .narrow { display: none; }
+    @media (max-width: 760px) {
+      .home { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; }
+      .wide { display: none; }
+      .narrow { display: block; }
+    }
   `,
   host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,

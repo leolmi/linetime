@@ -124,6 +124,20 @@ const THEMES: { id: Theme; icon: string; label: TKey }[] = [
     .seg button:hover:not(.on) { background: var(--g-btn-hover); }
     .seg button.on { background: var(--g-soft); color: var(--primary-strong); }
     main { min-width: 0; min-height: 0; padding: .75rem; overflow: auto; }
+    /* telefono: barra in basso, vista principale a tutta larghezza */
+    @media (max-width: 760px) {
+      :host { grid-template-columns: 1fr; grid-template-rows: 1fr auto; height: 100dvh; }
+      .side {
+        order: 2; flex-direction: row; justify-content: space-around; gap: 0;
+        padding: .3rem .5rem calc(.3rem + env(safe-area-inset-bottom));
+      }
+      .brand { display: none; }
+      .nav { flex-direction: row; gap: 0; display: contents; }
+      .side > .grow { display: none; }
+      .nav a, .side-btn { width: 44px; height: 44px; }
+      .menu { left: auto; right: 0; bottom: calc(100% + .5rem); width: min(280px, calc(100vw - 1rem)); }
+      main { padding: .5rem; }
+    }
   `,
   host: { '(document:keydown.escape)': 'menu.set(false)' },
   changeDetection: ChangeDetectionStrategy.OnPush,

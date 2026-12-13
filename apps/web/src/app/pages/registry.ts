@@ -24,6 +24,8 @@ import { Icon } from '../ui/ui';
     .reg { display: flex; flex-direction: column; height: 100%; gap: .6rem; }
     .top h1 { margin: 0; }
     .body { flex: 1; min-height: 0; }
+    /* telefono: il titolo lo dice già la barra, restano le schede */
+    @media (max-width: 760px) { .top h1 { display: none; } .tabs { flex: 1; } }
   `,
   host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,

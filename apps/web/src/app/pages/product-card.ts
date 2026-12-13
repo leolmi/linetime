@@ -60,7 +60,13 @@ import { TimesTable } from './times-table';
     }
     .media img { width: 100%; height: 100%; object-fit: contain; }
     .pi { color: var(--primary); opacity: .7; }
-    @media (max-width: 760px) { .media { width: 130px; } }
+    /* telefono: foto, totale e chiusura sulla prima riga, nome e percorso sotto a tutta larghezza */
+    @media (max-width: 760px) {
+      .head { flex-wrap: wrap; gap: .5rem .75rem; }
+      .media { width: 130px; }
+      .head .total { margin-left: auto; }
+      .head .grow { order: 3; flex-basis: 100%; }
+    }
     .code { padding: 0 .35rem; border-radius: 4px; background: var(--g-field); font-weight: 400; }
     .season { padding: 0 .45rem; border-radius: 999px; background: var(--g-soft); color: var(--primary-strong); font-weight: 500; white-space: nowrap; }
     .total { display: flex; flex-direction: column; align-items: flex-end; }

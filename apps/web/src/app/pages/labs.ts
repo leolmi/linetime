@@ -42,6 +42,10 @@ import { ConfirmService, Icon, newId } from '../ui/ui';
     .list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
     .uses { min-width: 5em; text-align: right; }
     .add { max-width: 100%; }
+    @media (max-width: 760px) {
+      .list .lt-input, .add .lt-input { width: 0; }
+      .uses { min-width: 0; }
+    }
   `,
   host: { style: 'display: block; height: 100%' },
   changeDetection: ChangeDetectionStrategy.OnPush,
